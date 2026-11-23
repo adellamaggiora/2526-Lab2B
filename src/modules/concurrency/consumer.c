@@ -1,42 +1,32 @@
 #include "concurrency/consumer.h"
-#include "concurrency/bounded_buffer.h"
+#include "utils/xerrori.h"
 #include <stddef.h>
-#include <stdio.h>
 
 void *consume_operations(void *arg)
 {
-    bounded_buffer *buffer = arg;
-    graph_operation operation = dequeue_operation(buffer);
-
-    // qui sono già fuori dalla sezione critica
-
-    if (operation.type == END_OPERATIONS)
-    {
-        // quando la funzione eseguita dal thread fa un 'return' il thread termina
-        // NULL è semplicemente il valore restituito
-        return NULL;
-    }
-
+    consumer_params *params = arg;
+    grafo *graph = params->graph;
 
     while (true)
     {
+        graph_operation operation = dequeue_operation(params->buffer);
+        if (operation.type == END_OPERATIONS)
+            return NULL;
+
+        // Il mutex del buffer è già stato rilasciato da dequeue_operation.
+        // Un mutex distinto protegge tutte le strutture e i contatori del grafo.
+        xpthread_mutex_lock(&params->graph_mutex, __LINE__, __FILE__);
         switch (operation.type)
         {
         case ADD_EDGE:
-            fprintf(stderr, "add edge \n");
-
-            /* code */
+            add_edge(graph, operation.u, operation.v, operation.weight);
             break;
         case REMOVE_EDGE:
-            fprintf(stderr, "remove edge \n");
-            /* code */
+            remove_edge(graph, operation.u, operation.v);
             break;
-        case END_OPERATIONS:
-            // quando la funzione eseguita dal thread fa un 'return' il thread termina
-            // NULL è semplicemente il valore restituito
-            return NULL;
         default:
             break;
         }
+        xpthread_mutex_unlock(&params->graph_mutex, __LINE__, __FILE__);
     }
 }

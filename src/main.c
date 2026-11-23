@@ -60,11 +60,14 @@ int main(int argc, char *argv[])
     bounded_buffer buffer;
     bounded_buffer_init(&buffer, 64);
 
+    consumer_params params = {.buffer = &buffer, .graph = graph};
+    xpthread_mutex_init(&params.graph_mutex, NULL, __LINE__, __FILE__);
+
     // creazione dei consumatori che stanno in attesa di estrarre dal buffer
     pthread_t *consumers = checked_malloc((size_t)threads * sizeof(*consumers));
     for (int i = 0; i < threads; i++)
     {
-        xpthread_create(&consumers[i], NULL, consume_operations, &buffer, __LINE__, __FILE__);
+        xpthread_create(&consumers[i], NULL, consume_operations, &params, __LINE__, __FILE__);
     }
 
     // produttore (main) che inserisce la prossima operazione
@@ -94,6 +97,7 @@ int main(int argc, char *argv[])
     }
 
     free(consumers);
+    xpthread_mutex_destroy(&params.graph_mutex, __LINE__, __FILE__);
     bounded_buffer_destroy(&buffer);
 
 
