@@ -135,6 +135,8 @@ e restituisce l'errore al sistema operativo
     | `%p` | indirizzo/puntatore | `printf("%p", ptr);` |
     | `%%` | stampa il carattere `%` | `printf("50%%");` |
 
+    In `printf`, `%d` e `%i` sono equivalenti: stampano un `int` con segno in decimale.
+
     Nota: con `printf`, un `float` viene promosso a `double`, quindi si usa `%f`.
 
 
@@ -191,7 +193,9 @@ e restituisce l'errore al sistema operativo
 
 - C non ha eccezioni, quindi la gestione degli errori è soprattutto una combinazione di segnalazione, propagazione e decisione su cosa fare dopo
 
-- `const` scritto in un parametro di una funzione significa che tale funzione promette di non modificare il dato puntato, è proprio imposto dal compilatore, non solo un contratto
+- Per leggere una struct senza copiarla, usa un puntatore a `const`: `void debug_print_edge(const arco *edge);`. Il compilatore impedisce modifiche alla struct tramite `edge`.
+
+- `const` si usa anche per parametri per valore: in `void f(const int n)`, il compilatore impedisce di modificare la copia locale di `n`. Serve a evitare modifiche accidentali interne; il parametro resta passato per valore.
 
 - l’aritmetica dei puntatori è definita in unità di elementi del tipo puntato. Ad esempio
     ```c
@@ -345,11 +349,15 @@ ad esempio
 
 - un puntatore non indica da solo se punta a un singolo oggetto, a un array o alla testa di una lista concatenata. In una lista concatenata i nodi possono essere sparsi in memoria: per raggiungere i successori devi seguire `next`; `head[3]` non equivale al quarto nodo della lista.
 
-- con il passaggio per valore a una funzione viene creata una copia lcoale della struct, tipicamente nello stacj frame della funzione, quindi quella copia cessa di esistere quando la funzione termina.
-    Quindi il vantaggio del puntatore è soprattutto:
-    - evitare la copia;
-    - passare solo un indirizzo;
-    - poter lavorare sull’oggetto originale.
+- Passaggio di parametri: **struct vs puntatore**
+
+    | Parametro di `f` | Chiamata | Effetto |
+    |---|---|---|
+    | `graph_operation op` | `f(operation)` | Copia la struct; usa `op.type`. Modificare la copia non cambia l'originale. |
+    | `graph_operation *op` | `f(&operation)` | Copia l'indirizzo; usa `op->type`. Può modificare la struct originale. |
+    | `const graph_operation *op` | `f(&operation)` | Evita la copia della struct e permette sola lettura tramite `op`. |
+
+    In C i parametri sono sempre passati per valore: anche il puntatore è una copia locale. Assegnare `op = NULL` non cambia il puntatore del chiamante.
 
 - Assegnare una `struct` per valore crea una copia indipendente dei suoi campi, ma gli eventuali puntatori copiati continuano a riferirsi agli stessi oggetti originali (shallow copy).
 

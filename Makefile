@@ -5,3 +5,7 @@ SOURCES := $(wildcard src/*.c src/modules/*/*.c)
 
 msf.out: $(SOURCES) $(wildcard src/modules/*/*.h)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ -lm
+
+.PHONY: clean
+clean:
+	rm -f msf.out

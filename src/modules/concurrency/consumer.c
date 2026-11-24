@@ -13,9 +13,15 @@ void *consume_operations(void *arg)
         if (operation.type == END_OPERATIONS)
             return NULL;
 
-        // Il mutex del buffer è già stato rilasciato da dequeue_operation.
-        // Un mutex distinto protegge tutte le strutture e i contatori del grafo.
-        xpthread_mutex_lock(&params->graph_mutex, __LINE__, __FILE__);
+        // il grafo è aggiornato in maniera concorrente perchè condiviso da tutti i thread
+
+        // il mutex non va bene perchè protegge il grafo (gHash)
+        // ma blocca anche le operazioni indipendenti
+        // xpthread_mutex_lock(&params->graph_mutex, __LINE__, __FILE__);
+
+
+        // serve un mutex per ogni indice della ghash
+
         switch (operation.type)
         {
         case ADD_EDGE:
@@ -27,6 +33,9 @@ void *consume_operations(void *arg)
         default:
             break;
         }
-        xpthread_mutex_unlock(&params->graph_mutex, __LINE__, __FILE__);
+
+
+
+        // xpthread_mutex_unlock(&params->graph_mutex, __LINE__, __FILE__);
     }
 }

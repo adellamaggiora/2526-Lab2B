@@ -74,6 +74,7 @@ int main(int argc, char *argv[])
     graph_operation operation;
     while (read_next_operation(operations_file, &operation))
     {
+        debug_print_graph_operation(&operation);
         enqueue_operation(&buffer, operation);
     }
     fclose(operations_file);

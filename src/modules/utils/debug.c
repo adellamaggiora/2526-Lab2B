@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include "utils/debug.h"
-
+#include "graph/graph_operation.h"
 
 void debug_print_hash_table(arco **hash_table, int table_length)
 {
@@ -16,25 +16,25 @@ void debug_print_hash_table(arco **hash_table, int table_length)
     }
 }
 
-void debug_print_int(void *element)
+void debug_print_int(const void *element)
 {
-    fprintf(stderr, "%d \n", *(int *)element);
+    fprintf(stderr, "%d \n", *(const int *)element);
 }
 
-
-void debug_print_bool(void *element)
+void debug_print_bool(const void *element)
 {
-    fprintf(stderr, "%d \n", *(bool *)element);
+    fprintf(stderr, "%d \n", *(const bool *)element);
 }
 
-void debug_print_edge(arco *edge)
+// const perchè sola lettura
+void debug_print_edge(const arco *edge)
 {
     fprintf(stderr, "->(u %d, v %d, w %d, msf %s)\n",
             edge->u, edge->v, edge->weight,
             edge->msf ? "true" : "false");
 }
 
-void debug_print_uf_node(uf_node *node)
+void debug_print_uf_node(const uf_node *node)
 {
     fprintf(stderr, "->(id %d, rank %d, parent_id %d)\n",
             node->id,
@@ -50,10 +50,8 @@ void debug_print_uf_node(uf_node *node)
 //             node->weight);
 // }
 
-
-
 // prende una funzione come parametro
-void debug_print_pointer(void *pointer, void (*printer_function)(void *elem))
+void debug_print_pointer(const void *pointer, void (*printer_function)(const void *elem))
 {
     if (printer_function != NULL)
     {
@@ -62,29 +60,51 @@ void debug_print_pointer(void *pointer, void (*printer_function)(void *elem))
 }
 
 void debug_print_pointer_array(
-    void **array,
+    const void **array,
     size_t array_length,
-    void (*printer_function)(void *elem))
+    void (*printer_function)(const void *elem))
 {
     for (size_t i = 0; i < array_length; i++)
     {
-        void *pointer = array[i];
+        const void *pointer = array[i];
         debug_print_pointer(pointer, printer_function);
     }
 }
 
 void debug_print_array(
-    void *array,
+    const void *array,
     size_t array_length,
     size_t elem_size,
-    void (*printer_function)(void *elem))
+    void (*printer_function)(const void *elem))
 {
     // char = 1 byte -> posso spostare facilmente il puntatore di elem_size byte
-    char *ptr = array;
+    const char *ptr = array;
 
     for (size_t i = 0; i < array_length; i++)
     {
         printer_function(ptr);
         ptr += elem_size;
     }
+}
+
+void debug_print_graph_operation(const graph_operation *operation)
+{
+
+    char *operation_type;
+    switch (operation->type)
+    {
+    case ADD_EDGE:
+        operation_type = "add edge";
+        break;
+    case REMOVE_EDGE:
+        operation_type = "remove edge";
+        break;
+    case END_OPERATIONS:
+        operation_type = "end operation";
+        break;
+    default:
+        break;
+    }
+
+    fprintf(stderr, "%s \n", operation_type);
 }
