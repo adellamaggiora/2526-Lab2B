@@ -32,9 +32,10 @@
 */
 
 // valorizza le prop "gHash", "gHash_length", "node_count", "edge_count" del grafo
-grafo *parse_graph(FILE *file)
+grafo *parse_graph(FILE *file, int hashsize)
 {
     assert(file != NULL);
+    assert(hashsize > 0);
     char line_type;
     grafo *graph = xcalloc(1, sizeof(*graph));
 
@@ -50,7 +51,7 @@ grafo *parse_graph(FILE *file)
             {
                 xtermina("Invalid graph header", __LINE__, __FILE__);
             }
-            graph->gHash_length = hash_table_length(edge_count, 0.6);
+            graph->gHash_length = hashsize;
             graph->node_count = node_count + 1;
             graph->edge_count = edge_count;
             graph->gHash = xcalloc(graph->gHash_length, sizeof(arco *));

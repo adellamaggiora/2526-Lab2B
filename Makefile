@@ -1,5 +1,5 @@
 CC := gcc
-CFLAGS := -g -O0 -Wall -Wextra -Werror=vla -std=gnu11 -pthread
+CFLAGS := -g -O3 -Wall -Wextra -Werror=vla -std=gnu11 -pthread
 CPPFLAGS := -Isrc/modules -Isrc/modules/concurrency -Isrc/modules/graph -Isrc/modules/utils
 SOURCES := $(wildcard src/*.c src/modules/*/*.c)
 

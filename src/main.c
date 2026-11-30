@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 #include "graph/msf.h"
 #include "io/graph_parser.h"
+#include "io/cli_parser.h"
 #include "io/operation_parser.h"
 #include "concurrency/bounded_buffer.h"
 #include "concurrency/consumer.h"
@@ -15,51 +15,16 @@
 int main(int argc, char *argv[])
 {
 
-    // valori di default (specs.md)
-    int threads = 3;
-    int hashsize = 100000;
-    int nmutex = 1000;
+    cli_args args = parse_cli_args(argc, argv);
 
-    int option;
-    while ((option = getopt(argc, argv, "t:H:M:")) != -1)
-    {
-        if (option == '?')
-            xtermina("Unknown option or missing argument", __LINE__, __FILE__);
-
-        int value = xpositive_int(optarg, __LINE__, __FILE__);
-
-        switch (option)
-        {
-        case 't':
-            threads = value;
-            break;
-        case 'H':
-            hashsize = value;
-            break;
-        case 'M':
-            nmutex = value;
-            break;
-        }
-    }
-
-    if (argc - optind != 2)
-    {
-        xtermina("Graph file and operations file are both required", __LINE__, __FILE__);
-    }
-
-    char *filepath = argv[optind];
-    char *operations_path = argv[optind + 1];
-
-    // Parametri letti, da usare nelle parti ancora da implementare.
-
-    FILE *file = xfopen(filepath, "r", __LINE__, __FILE__);
-    grafo *graph = parse_graph(file);
+    FILE *file = xfopen(args.graph_path, "r", __LINE__, __FILE__);
+    grafo *graph = parse_graph(file, args.hashsize);
     fclose(file);
 
     // debug_print_hash_table(graph->gHash, graph->gHash_length);
     mst_kruskal(graph);
 
-    FILE *operations_file = xfopen(operations_path, "r", __LINE__, __FILE__);
+    FILE *operations_file = xfopen(args.operations_path, "r", __LINE__, __FILE__);
 
     bounded_buffer buffer;
     bounded_buffer_init(&buffer, 64);
@@ -82,8 +47,8 @@ int main(int argc, char *argv[])
     consumer_params params = {.buffer = &buffer, .graph = graph, .locker = locker};
 
     // consumatori che stanno in attesa di estrarre dal buffer
-    pthread_t *consumers = xmalloc(threads * sizeof(*consumers));
-    for (int i = 0; i < threads; i++)
+    pthread_t *consumers = xmalloc(args.threads * sizeof(*consumers));
+    for (int i = 0; i < args.threads; i++)
     {
         xpthread_create(&consumers[i], NULL, consume_operations, &params, __LINE__, __FILE__);
     }
@@ -103,13 +68,13 @@ int main(int argc, char *argv[])
     // la coda vuota non significa necessariamente che un consumatore abbia finito
     // occorre inserire un terminatore di operazioni che permetta di fare la join
     graph_operation end = {.type = END_OPERATIONS};
-    for (int i = 0; i < threads; i++)
+    for (int i = 0; i < args.threads; i++)
     {
         enqueue_operation(&buffer, end);
     }
     /********************************************************* */
 
-    for (int i = 0; i < threads; i++)
+    for (int i = 0; i < args.threads; i++)
     {
         // join è un punto di attesa per il thread main (produttore)
         // prosegue solo quando tutti i thread sono terminati
