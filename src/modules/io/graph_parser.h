@@ -5,7 +5,7 @@
 #include "graph/graph.h"
 
 
-grafo *parse_graph(FILE *file, int hashsize);
+grafo *parse_graph(FILE *file, int hash_size);
 
 
 #endif

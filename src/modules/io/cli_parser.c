@@ -7,7 +7,7 @@ cli_args parse_cli_args(int argc, char *argv[])
     // valori di default
     cli_args args = {
         .threads = 3,
-        .hashsize = 100000,
+        .hash_size = 100000,
         .nmutex = 1000
     };
 
@@ -24,7 +24,7 @@ cli_args parse_cli_args(int argc, char *argv[])
             args.threads = value;
             break;
         case 'H':
-            args.hashsize = value;
+            args.hash_size = value;
             break;
         case 'M':
             args.nmutex = value;

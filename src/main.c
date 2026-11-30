@@ -15,16 +15,15 @@
 int main(int argc, char *argv[])
 {
 
-    cli_args args = parse_cli_args(argc, argv);
-
-    FILE *file = xfopen(args.graph_path, "r", __LINE__, __FILE__);
-    grafo *graph = parse_graph(file, args.hashsize);
+    cli_args cli_args = parse_cli_args(argc, argv);
+    FILE *file = xfopen(cli_args.graph_path, "r", __LINE__, __FILE__);
+    grafo *graph = parse_graph(file, cli_args.hash_size);
     fclose(file);
 
     // debug_print_hash_table(graph->gHash, graph->gHash_length);
     mst_kruskal(graph);
 
-    FILE *operations_file = xfopen(args.operations_path, "r", __LINE__, __FILE__);
+    FILE *operations_file = xfopen(cli_args.operations_path, "r", __LINE__, __FILE__);
 
     bounded_buffer buffer;
     bounded_buffer_init(&buffer, 64);
@@ -38,7 +37,6 @@ int main(int argc, char *argv[])
     pthread_mutex_t lock;
     xpthread_cond_init(&bucket_is_free, NULL, __LINE__, __FILE__);
     xpthread_mutex_init(&lock, NULL, __LINE__, __FILE__);
-
     locker->buckets_length = graph->gHash_length;
     locker->buckets = xcalloc(locker->buckets_length, sizeof(bool));
     locker->lock = &lock;
@@ -47,8 +45,8 @@ int main(int argc, char *argv[])
     consumer_params params = {.buffer = &buffer, .graph = graph, .locker = locker};
 
     // consumatori che stanno in attesa di estrarre dal buffer
-    pthread_t *consumers = xmalloc(args.threads * sizeof(*consumers));
-    for (int i = 0; i < args.threads; i++)
+    pthread_t *consumers = xmalloc(cli_args.threads * sizeof(*consumers));
+    for (int i = 0; i < cli_args.threads; i++)
     {
         xpthread_create(&consumers[i], NULL, consume_operations, &params, __LINE__, __FILE__);
     }
@@ -68,13 +66,13 @@ int main(int argc, char *argv[])
     // la coda vuota non significa necessariamente che un consumatore abbia finito
     // occorre inserire un terminatore di operazioni che permetta di fare la join
     graph_operation end = {.type = END_OPERATIONS};
-    for (int i = 0; i < args.threads; i++)
+    for (int i = 0; i < cli_args.threads; i++)
     {
         enqueue_operation(&buffer, end);
     }
     /********************************************************* */
 
-    for (int i = 0; i < args.threads; i++)
+    for (int i = 0; i < cli_args.threads; i++)
     {
         // join è un punto di attesa per il thread main (produttore)
         // prosegue solo quando tutti i thread sono terminati

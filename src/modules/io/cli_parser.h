@@ -3,7 +3,7 @@
 
 typedef struct cli_args {
     int threads;
-    int hashsize;
+    int hash_size;
     int nmutex;
     const char *graph_path;
     const char *operations_path;
