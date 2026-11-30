@@ -20,6 +20,9 @@ typedef struct graph_operation {
 } graph_operation;
 
 
+// Verifica i limiti dei nodi e l'invariante u < v, senza accedere alla hash.
+bool check_operation_nodes(const grafo *graph, int u, int v);
+
 bool add_edge(grafo *graph, int u, int v, int w);
 
 bool remove_edge(grafo *graph, int u, int v);

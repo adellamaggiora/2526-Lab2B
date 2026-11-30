@@ -20,8 +20,8 @@ void *consume_operations(void *arg)
             return NULL;
         }
 
-        if (operation.u < 0 || operation.v < 0 || operation.u >= graph->node_count ||
-            operation.v >= graph->node_count || operation.u >= operation.v)
+        // controllo della validità dei nodi dell'operazione
+        if (!check_operation_nodes(graph, operation.u, operation.v))
         {
             print_operation_result(&operation, graph, false);
             continue;

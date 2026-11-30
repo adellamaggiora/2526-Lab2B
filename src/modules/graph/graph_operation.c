@@ -4,12 +4,20 @@
 #include <components.h>
 #include "utils/xerrori.h"
 #include "debug.h"
+#include <assert.h>
 #include <stdlib.h>
+
+bool check_operation_nodes(const grafo *graph, int u, int v)
+{
+    assert(graph != NULL);
+
+    return u >= 0 && v >= 0 && u < graph->node_count && v < graph->node_count && u < v;
+}
 
 bool add_edge(grafo *graph, int u, int v, int w)
 {
     // se gli identificatori dei nodi non sono validi
-    if (u < 0 || v < 0 || u >= graph->node_count || v >= graph->node_count || u >= v)
+    if (!check_operation_nodes(graph, u, v))
     {
         return false;
     }
@@ -57,7 +65,7 @@ bool add_edge(grafo *graph, int u, int v, int w)
 bool remove_edge(grafo *graph, int u, int v)
 {
     // se gli identificatori dei nodi non sono validi
-    if (u < 0 || v < 0 || u >= graph->node_count || v >= graph->node_count || u >= v)
+    if (!check_operation_nodes(graph, u, v))
     {
         return false;
     }
