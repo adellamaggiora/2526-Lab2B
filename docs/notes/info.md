@@ -159,6 +159,29 @@ e restituisce l'errore al sistema operativo
 
     Nota: con `printf`, un `float` viene promosso a `double`, quindi si usa `%f`.
 
+- **`fscanf`: lettura formattata da file** (`<stdio.h>`). Legge dal punto corrente del file, avanza nella lettura e scrive i valori nelle variabili indicate tramite i loro indirizzi:
+
+    ```c
+    int u, v, w;
+    int letti = fscanf(file, "%d %d %d", &u, &v, &w);
+    // Usa tutti e tre i valori solo se letti == 3.
+    ```
+
+    `file` è un `FILE *` già aperto; il formato descrive cosa leggere. `&u` passa l'indirizzo dove scrivere il valore. Anche `&operation->u` è l'indirizzo di un campo della struct. Il tipo deve corrispondere al formato: `%d` richiede `int *`, `%c` richiede `char *`, `%f` richiede `float *` e `%lf` richiede `double *`.
+
+    **Valore restituito:** il numero di assegnamenti riusciti, non il numero di caratteri letti. Nell'esempio può essere `3`, `2`, `1` o `0`; `0` indica che il formato non corrisponde all'input prima di assegnare un valore. Restituisce `EOF` se incontra fine file o un errore di lettura prima della prima conversione. Se aveva già assegnato dei valori, restituisce il loro numero. `feof(file)` e `ferror(file)` permettono di distinguere fine file ed errore di lettura.
+
+    **Spazi e newline:** `%d` salta automaticamente gli spazi iniziali, mentre `%c` legge anche spazi e newline. Uno spazio nel formato salta una sequenza di spazi, tab e newline, anche vuota. Per leggere il prossimo carattere non bianco, nel progetto usiamo:
+
+    ```c
+    char tipo;
+    while (fscanf(file, " %c", &tipo) == 1) {
+        // Gestisci il carattere letto.
+    }
+    ```
+
+    I caratteri letterali devono corrispondere all'input: `" sp %d %d"` richiede il testo `sp` seguito da due interi; `sp` non conta nel valore restituito. `fscanf` può attraversare le newline e non verifica da sola il formato di un'intera riga: per elaborare rigorosamente una riga alla volta si può usare `fgets` seguito da `sscanf`. Se una lettura fallisce per formato errato, il carattere non corrispondente può restare nel file: ripetere la stessa lettura senza avanzare può bloccare il ciclo.
+
 
 - codici del manuale `man` di Linux e delle librerie installate. Il manuale documenta Linux e le librerie presenti sul sistema, non il linguaggio C in astratto.
 
@@ -271,6 +294,10 @@ e restituisce l'errore al sistema operativo
 
 ## pthread_join e terminazione dei consumatori
 
+- **Avviare i consumatori prima del ciclo di produzione**: nel progetto il produttore è il main. Se crea i consumatori solo dopo aver accodato tutte le operazioni, con un buffer da 64 posti si blocca al 65° inserimento: aspetta spazio libero, ma nessun consumatore esiste ancora per liberarlo. Il main non può quindi raggiungere il codice che li crea.
+
+- **Principio del blocco e filosofi a cena**: il progresso dipende da un'azione che l'attesa stessa impedisce. Qui il main aspetta un'estrazione, che richiede consumatori, la cui creazione richiede che il main prosegua. Nei filosofi a cena, se ciascuno prende la forchetta sinistra e aspetta la destra senza lasciare la prima, tutti aspettano una risorsa trattenuta dal vicino: si forma un'attesa circolare e nessuno può avanzare. Nel buffer, invece, `pthread_cond_wait` rilascia il mutex: il blocco dipende dai consumatori non ancora creati, non da un mutex trattenuto durante l'attesa.
+
 - `pthread_join` non uccide il thread e non gli invia segnali: aspetta soltanto che termini. Nel progetto il consumatore estrae `END_OPERATIONS` e termina con `return NULL;`; a quel punto la `join` può completarsi. `END_OPERATIONS` è un messaggio nella coda, non un segnale del sistema operativo.
 
 - `pthread_create` avvia un thread; `pthread_join` aspetta che quel thread termini. La `join` blocca soltanto il chiamante: nel progetto è il main ad aspettare, mentre gli altri consumatori possono continuare a lavorare. Se il thread è già terminato, l'attesa non serve e la chiamata può completarsi subito.
@@ -281,7 +308,7 @@ e restituisce l'errore al sistema operativo
 
 - Anche i due cicli di invio dei terminatori e di `join` devono restare separati. Un `END_OPERATIONS` può essere estratto da **qualunque consumatore**, non necessariamente da `consumers[i]`. Se invii un solo terminatore e aspetti subito `consumers[0]`, potrebbe prenderlo `consumers[1]`: il primo rimarrebbe in attesa e il main non potrebbe più inviare gli altri terminatori.
 
-- L'ordine nel main è: leggere e accodare tutte le operazioni, accodare un terminatore per ogni consumatore, aspettare tutti i consumatori e infine liberare le risorse condivise.
+- L'ordine nel main è: inizializzare il buffer, creare i consumatori, leggere e accodare tutte le operazioni, accodare un terminatore per ogni consumatore, aspettare tutti i consumatori e infine liberare le risorse condivise.
 
     ```c
     graph_operation end = {.type = END_OPERATIONS};
@@ -325,7 +352,14 @@ e restituisce l'errore al sistema operativo
 
 - nel progetto gli array e i dati del grafo devono essere allocati dinamicamente (`malloc`, `calloc`, `realloc`), con la sola eccezione del buffer produttore-consumatore. Evitare quindi VLA e array locali a dimensione fissa: con grafi grandi possono esaurire lo stack. L'allocazione dinamica permette di scegliere la dimensione a run-time, controllare il fallimento e gestire la durata della memoria con `free`. Variabili scalari, puntatori e piccole struct descrittive possono restare locali.
 
-- `calloc` alloca memoria dinamica e azzera ogni byte: non è un'allocazione sullo stack. Usarla quando serve memoria inizializzata a zero evita cicli di inizializzazione; sulle piattaforme del progetto, i puntatori azzerati rappresentano `NULL`.
+- `calloc` alloca memoria dinamica sullo heap e azzera tutti i byte. Il significato dello zero dipende dal tipo degli elementi: per `bool` è `false`, per `int` è `0`.
+
+    ```c
+    bool *locker = xcalloc(n, sizeof(*locker));
+    // Tutti gli elementi locker[i], con 0 <= i < n, sono false.
+    ```
+
+    `locker` è il puntatore al blocco allocato; `locker[i]` è un booleano. `NULL` indica invece un puntatore nullo, non lo stato di un booleano. Sulle piattaforme del progetto anche i puntatori con tutti i byte a zero rappresentano `NULL`, ma questa rappresentazione non è garantita dal C su ogni piattaforma.
 
 - la memoria va liberata con l'utilizzo di `free()` solo per la memoria ottenuta con `malloc`, `calloc` o `realloc`
 

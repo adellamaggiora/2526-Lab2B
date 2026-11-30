@@ -27,10 +27,10 @@ void xperror(int en, char *msg);
 int xpositive_int(const char *text, int linea, char *file);
 
 // allocazione di memoria con controllo
-void *checked_malloc(size_t size);
-void *checked_calloc(size_t count, size_t size);
+void *xmalloc(size_t size);
+void *xcalloc(size_t count, size_t size);
 // Con size == 0 libera memory e restituisce NULL.
-void *checked_realloc(void *memory, size_t size);
+void *xrealloc(void *memory, size_t size);
 
 // operazioni su FILE *
 FILE *xfopen(const char *path, const char *mode, int linea, char *file);
@@ -40,8 +40,7 @@ void xclose(int fd, int linea, char *file);
 
 
 // thread
-int xpthread_create(pthread_t *thread, const pthread_attr_t *attr,
-                          void *(*start_routine) (void *), void *arg, int linea, char *file);
+int xpthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start_routine) (void *), void *arg, int linea, char *file);
 int xpthread_join(pthread_t thread, void **retval, int linea, char *file);
 
 // mutex 

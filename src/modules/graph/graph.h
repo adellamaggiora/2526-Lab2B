@@ -63,7 +63,7 @@ typedef struct grafo
 arco *build_edge(int u, int v, int w);
 
 
-arco **get_edge_pointers_list(grafo *graph);
+arco **edge_pointers_list(grafo *graph);
 
 
 void free_graph(grafo *graph);

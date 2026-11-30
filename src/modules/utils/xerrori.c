@@ -51,21 +51,21 @@ int xpositive_int(const char *text, int linea, char *file) {
   return (int)value;
 }
 
-void *checked_malloc(size_t size) {
+void *xmalloc(size_t size) {
   void *memory = malloc(size);
   if (memory == NULL && size != 0)
     termina("Memory allocation failed");
   return memory;
 }
 
-void *checked_calloc(size_t count, size_t size) {
+void *xcalloc(size_t count, size_t size) {
   void *memory = calloc(count, size);
   if (memory == NULL && count != 0 && size != 0)
     termina("Memory allocation failed");
   return memory;
 }
 
-void *checked_realloc(void *memory, size_t size) {
+void *xrealloc(void *memory, size_t size) {
   if (size == 0) {
     free(memory);
     return NULL;

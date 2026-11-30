@@ -35,12 +35,12 @@ static void sort_edge_pointers_list_by_weight(arco **edge_pointers_list, int lis
 // "vicini", "cCon", "numCoCo", "gHash->msf" del grafo
 void mst_kruskal(grafo *graph)
 {
-    arco **edge_list = get_edge_pointers_list(graph);
+    arco **edge_list = edge_pointers_list(graph);
     sort_edge_pointers_list_by_weight(edge_list, graph->edge_count);
     // debug_print_pointer_array(edge_list, graph->edge_count, debug_print_edge);
 
     
-    uf_node *uf_node_list = checked_malloc(graph->node_count * sizeof(uf_node));
+    uf_node *uf_node_list = xmalloc(graph->node_count * sizeof(uf_node));
 
     // iterazione sui nodi
     for (int i = 0; i < graph->node_count; i++)
@@ -51,7 +51,7 @@ void mst_kruskal(grafo *graph)
     graph->costoMSF = 0;
     // ogni nodo parte come componente a sè stante
     graph->numCoCo = graph->node_count;
-    graph->vicini = checked_calloc(graph->node_count, sizeof(elemento *));
+    graph->vicini = xcalloc(graph->node_count, sizeof(elemento *));
 
     // iterazione su archi
     for (size_t i = 0; i < graph->edge_count; i++)
@@ -75,7 +75,7 @@ void mst_kruskal(grafo *graph)
         add_vicini(graph, edge);
     }
 
-    graph->cCon = checked_calloc(graph->node_count, sizeof(int));
+    graph->cCon = xcalloc(graph->node_count, sizeof(int));
 
     // seconda iterazione su nodi perchè qui conosco le componenti (alberi uf_node)
     for (int i = 0; i < graph->node_count; i++)
@@ -100,8 +100,8 @@ arco *find_max_edge_on_mst_path(grafo *graph, int u, int v)
     assert(v >= 0 && v < graph->node_count);
     arco *result = NULL;
 
-    int *parent = checked_malloc(graph->node_count * sizeof(int));
-    int *queue = checked_malloc(graph->node_count * sizeof(int));
+    int *parent = xmalloc(graph->node_count * sizeof(int));
+    int *queue = xmalloc(graph->node_count * sizeof(int));
     for (int i = 0; i < graph->node_count; i++)
         parent[i] = -1;
 

@@ -10,7 +10,7 @@ void circular_buffer_init(circular_buffer *buffer, int capacity, int element_siz
     assert(capacity > 0);
     assert(element_size > 0);
 
-    buffer->data = checked_calloc(capacity, element_size);
+    buffer->data = xcalloc(capacity, element_size);
     buffer->element_size = element_size;
     buffer->capacity = capacity;
     buffer->size = 0;

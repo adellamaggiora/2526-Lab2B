@@ -1,35 +1,38 @@
 #include "concurrency/locker.h"
 #include <assert.h>
+#include "utils/xerrori.h"
+
 
 static void write_index(
-    pthread_mutex_t *mutex,
-    pthread_cond_t *cond,
-    bool *busy,
-    const int list_length,
-    const int index,
-    const bool is_locked)
+    locker *locker,
+    const int locker_index,
+    const bool locker_value)
 {
 
-    assert(index >= 0 && index < list_length);
+    assert(locker != NULL);
+    assert(locker->locker != NULL);
+    assert(locker_index >= 0 && locker_index < locker->locker_length);
 
-    pthread_mutex_lock(mutex);
+    xpthread_mutex_lock(&locker->lock, __LINE__, __FILE__);
 
-    if (is_locked)
+    if (locker_value == true)
     {
-        while (busy[index])
+        // finchè il locker è occupato rimango in attesa senza busy waiting (cv)
+        while (locker->locker[locker_index] == true)
         {
-            pthread_cond_wait(cond, mutex);
+            xpthread_cond_wait(&locker->locker_is_free, &locker->lock, __LINE__, __FILE__);
         }
     }
 
-    busy[index] = is_locked;
+    locker->locker[locker_index] = locker_value;
 
-    if (!is_locked)
+    // se è libero allora faccio il broadcast
+    if (locker->locker[locker_index] == false)
     {
-        pthread_cond_broadcast(cond);
+        xpthread_cond_broadcast(&locker->locker_is_free, __LINE__, __FILE__);
     }
 
-    pthread_mutex_unlock(mutex);
+    xpthread_mutex_unlock(&locker->lock, __LINE__, __FILE__);
 }
 
 // serve a garantire che ogni indice del locker
@@ -37,12 +40,12 @@ static void write_index(
 
 // una funzione che prende una lista di booleani
 // e può lockare l'indice solo se acquisisce il mutex
-void lock_index(pthread_mutex_t *mutex, pthread_cond_t *cond, bool *busy, int list_length, int index_locked)
+void locker_lock(locker *locker, int locker_index)
 {
-    write_index(mutex, cond, busy, list_length, index_locked, true);
+    write_index(locker, locker_index, true);
 }
 
-void unlock_index(pthread_mutex_t *mutex, pthread_cond_t *cond, bool *busy, int list_length, int index_locked)
+void locker_unlock(locker *locker, int locker_index)
 {
-    write_index(mutex, cond, busy, list_length, index_locked, false);
+    write_index(locker, locker_index, false);
 }

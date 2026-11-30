@@ -14,4 +14,7 @@ arco *find_edge_in_hash_table(arco **hash_table, int hash_table_length, int u, i
 // scollega e libera l'arco; previous e' ottenuto dalla ricerca nella hash
 void remove_edge_from_hash_table(arco **hash_table, int hash_table_length, arco *edge, arco *previous);
 
+// ritorna l'indice dell hash table associato a un arco
+int edge_hash_index(int u, int v, int hash_table_length);
+
 #endif
