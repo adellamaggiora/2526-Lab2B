@@ -284,6 +284,27 @@ e restituisce l'errore al sistema operativo
 
 - Nell'esempio, `END_OPERATIONS` è il messaggio estratto dalla coda che indica la fine del lavoro; `NULL` è invece il risultato restituito dal thread. Il main può recuperarne il valore con `pthread_join`; con `pthread_join(thread, NULL)` sceglie di non recuperarlo.
 
+## Inizializzazione dei mutex
+
+- Con gli attributi predefiniti, puoi inizializzare un mutex alla dichiarazione:
+
+    ```c
+    pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    ```
+
+    Oppure dichiararlo e inizializzarlo tramite funzione:
+
+    ```c
+    pthread_mutex_t lock;
+    xpthread_mutex_init(&lock, NULL, __LINE__, __FILE__);
+    ```
+
+    Entrambe le forme producono un mutex inizialmente sbloccato con gli attributi predefiniti. La macro non esegue controlli sugli errori; la funzione restituisce un esito, controllato dal wrapper `xpthread_mutex_init`. La funzione permette inoltre di specificare attributi personalizzati al posto di `NULL`.
+
+- **Scegli una sola forma**: chiamare `pthread_mutex_init` su un mutex già inizializzato, anche tramite `PTHREAD_MUTEX_INITIALIZER`, ha comportamento indefinito.
+
+- In entrambi i casi, quando il mutex è sbloccato e nessun thread può più usarlo, puoi distruggerlo con `xpthread_mutex_destroy(&lock, __LINE__, __FILE__)`.
+
 ## pthread_attr_t: attributi del thread
 
 - `pthread_attr_t` è il tipo che contiene le impostazioni con cui creare un thread, per esempio la dimensione dello stack e la modalità **joinable** oppure **detached**.

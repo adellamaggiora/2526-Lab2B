@@ -12,7 +12,6 @@
 #include "utils/debug.h"
 #include "locker.h"
 
-
 int main(int argc, char *argv[])
 {
 
@@ -70,19 +69,20 @@ int main(int argc, char *argv[])
     ****************************************************/
     // condivisione del locker tra i consumatori
     locker *locker = xmalloc(sizeof(*locker));
-    locker->buckets = xcalloc(graph->gHash_length, sizeof(*bool));
+    pthread_cond_t bucket_is_free;
+    pthread_mutex_t lock;
+    xpthread_cond_init(&bucket_is_free, NULL, __LINE__, __FILE__);
+    xpthread_mutex_init(&lock, NULL, __LINE__, __FILE__);
 
+    locker->buckets_length = graph->gHash_length;
+    locker->buckets = xcalloc(locker->buckets_length, sizeof(bool));
+    locker->lock = &lock;
+    locker->bucket_is_free = &bucket_is_free;
 
-    consumer_params params = {.buffer = &buffer, .graph = graph};
-    xpthread_mutex_init(&params.graph_mutex, NULL, __LINE__, __FILE__);
-    pthread_mutex_t locker_mutex = PTHREAD_MUTEX_INITIALIZER;
-    xpthread_mutex_init(&locker_mutex);
-    pthread_cond_t locker_is_free;
-    xpthread_cond_init();
-    bool *locker = xcalloc(graph->gHash_length, sizeof(*locker));
+    consumer_params params = {.buffer = &buffer, .graph = graph, .locker = locker};
 
     // consumatori che stanno in attesa di estrarre dal buffer
-    pthread_t *consumers = xmalloc((size_t)threads * sizeof(*consumers));
+    pthread_t *consumers = xmalloc(threads * sizeof(*consumers));
     for (int i = 0; i < threads; i++)
     {
         xpthread_create(&consumers[i], NULL, consume_operations, &params, __LINE__, __FILE__);
@@ -116,9 +116,12 @@ int main(int argc, char *argv[])
         xpthread_join(consumers[i], NULL, __LINE__, __FILE__);
     }
 
-    free(consumers);
-    xpthread_mutex_destroy(&params.graph_mutex, __LINE__, __FILE__);
+    
     bounded_buffer_destroy(&buffer);
+    locker_destroy(locker);
+    free(locker);
+    free_graph(graph);
+    free(consumers);
 
     // debug_print_hash_table(graph->gHash, graph->gHash_length);
     // fprintf(stderr, "edge count: %d numCoCo: %d costoMSF: %ld\n", graph->edge_count, graph->numCoCo, graph->costoMSF);
@@ -127,6 +130,5 @@ int main(int argc, char *argv[])
     // remove_edge(graph, 5, 6); // fuori dalla MSF, peso 20
     // debug_print_hash_table(graph->gHash, graph->gHash_length);
 
-    free_graph(graph);
     return EXIT_SUCCESS;
 }
