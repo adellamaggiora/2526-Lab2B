@@ -39,12 +39,12 @@ void enqueue_operation(bounded_buffer *buffer, graph_operation operation) {
     bool inserted = circular_buffer_push(&buffer->queue, &operation);
     assert(inserted);
 
-    // basta una signal visto che inserisco un solo elemento?
+    // risveglio di tutti i consumatori
     xpthread_cond_broadcast(&buffer->is_empty, __LINE__, __FILE__);
     xpthread_mutex_unlock(&buffer->mutex, __LINE__, __FILE__);
 }
 
-// consumatore
+// consumatori
 graph_operation dequeue_operation(bounded_buffer *buffer) {
 
 

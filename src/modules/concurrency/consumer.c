@@ -11,6 +11,7 @@ void *consume_operations(void *arg)
     {
         graph_operation operation = dequeue_operation(params->buffer);
         if (operation.type == END_OPERATIONS)
+            // esco dal ciclo while
             return NULL;
 
         // il grafo è aggiornato in maniera concorrente perchè condiviso da tutti i thread

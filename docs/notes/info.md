@@ -19,6 +19,17 @@
 
     Nell'ultima riga `(graph_operation){...}` è un **compound literal**. Negli esempi con `{.type = ...}`, gli altri campi interi (`u`, `v`, `weight`) vengono impostati a zero.
 
+- **Struct annidate per valore**: un campo come `circular_buffer queue;` incorpora la struct interna nella memoria della struct esterna. Quando crei un `bounded_buffer`, esiste anche la sua `queue`, con la stessa durata e senza un'allocazione separata.
+
+    ```c
+    bounded_buffer buffer;           // esiste anche buffer.queue
+    bounded_buffer_init(&buffer, 64); // inizializza il buffer e alloca i dati della coda
+    ```
+
+    Esistere non significa essere inizializzata: la dichiarazione locale senza inizializzatore lascia i campi indeterminati e non chiama automaticamente funzioni di inizializzazione. Inoltre, i puntatori interni come `queue.data` non allocano da soli la memoria puntata.
+
+    Con `circular_buffer *queue;`, invece, il campo contiene solo un puntatore: devi farlo puntare a una struct valida. Anche con una struct incorporata puoi passarne l'indirizzo (`&buffer.queue`) a una funzione che riceve `circular_buffer *`.
+
 - struttura dati `union`
     ```c
     union Dato {
@@ -118,7 +129,16 @@ e restituisce l'errore al sistema operativo
     | `_Bool` / `bool`     | valore booleano                    |      1 byte tipico | `bool ok = true; `                   |
     | `void`               | assenza di valore                  |                  — | `void funzione   (void);`              |
 
-- un puntatore di tipo `void` può puntare a qualunque tipo di dato, rendendolo versatile
+- Un `void *` è un puntatore generico a un oggetto: conserva l'indirizzo, ma non specifica il tipo del contenuto. Per leggere il valore devi prima convertirlo nel tipo di puntatore corretto, così il compilatore sa quanti byte leggere e come interpretarli.
+
+    ```c
+    int numero = 42;
+    void *p = &numero;
+    // int valore = *p;        // non valido: il tipo puntato è void
+    int valore = *(int *)p;    // legge 42 come int
+    ```
+
+    La conversione non trasforma i dati: devi sapere che l'oggetto puntato è davvero del tipo indicato. Nel `circular_buffer`, `data` è un `void *` perché `memcpy` copia i byte senza interpretarli; `element_size` indica quanti byte copiare per elemento.
 
 - specificatori
     | Specificatore | Significato | Esempio |
