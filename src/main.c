@@ -10,6 +10,8 @@
 #include "graph/graph_operation.h"
 #include "utils/xerrori.h"
 #include "utils/debug.h"
+#include "locker.h"
+
 
 int main(int argc, char *argv[])
 {
@@ -62,13 +64,17 @@ int main(int argc, char *argv[])
 
     bounded_buffer buffer;
     bounded_buffer_init(&buffer, 64);
-    consumer_params params = {.buffer = &buffer, .graph = graph};
-    xpthread_mutex_init(&params.graph_mutex, NULL, __LINE__, __FILE__);
 
     /***************************************************
         Consumatori: in attesa di estrarre dalla coda
     ****************************************************/
     // condivisione del locker tra i consumatori
+    locker *locker = xmalloc(sizeof(*locker));
+    locker->buckets = xcalloc(graph->gHash_length, sizeof(*bool));
+
+
+    consumer_params params = {.buffer = &buffer, .graph = graph};
+    xpthread_mutex_init(&params.graph_mutex, NULL, __LINE__, __FILE__);
     pthread_mutex_t locker_mutex = PTHREAD_MUTEX_INITIALIZER;
     xpthread_mutex_init(&locker_mutex);
     pthread_cond_t locker_is_free;

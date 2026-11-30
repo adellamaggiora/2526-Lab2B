@@ -6,14 +6,14 @@
 
 
 typedef struct locker {
-    bool *locker;
-    int locker_length;
+    bool *buckets;
+    int buckets_length;
     pthread_mutex_t lock;
-    pthread_cond_t locker_is_free;
+    pthread_cond_t bucket_is_free;
 } locker;
 
-void locker_lock(locker *locker, int locker_index);
+void locker_lock(locker *locker, int bucket_index);
 
-void locker_unlock(locker *locker, int locker_index);
+void locker_unlock(locker *locker, int bucket_index);
 
 #endif
