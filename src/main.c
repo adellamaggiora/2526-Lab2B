@@ -4,6 +4,7 @@
 #include "io/graph_parser.h"
 #include "io/cli_parser.h"
 #include "io/operation_parser.h"
+#include "io/output.h"
 #include "concurrency/bounded_buffer.h"
 #include "concurrency/consumer.h"
 #include "graph/graph.h"
@@ -22,6 +23,7 @@ int main(int argc, char *argv[])
 
     // debug_print_hash_table(graph->gHash, graph->gHash_length);
     mst_kruskal(graph);
+    print_initial_result(graph);
 
     FILE *operations_file = xfopen(cli_args.operations_path, "r", __LINE__, __FILE__);
 
@@ -76,10 +78,13 @@ int main(int argc, char *argv[])
     {
         // join è un punto di attesa per il thread main (produttore)
         // prosegue solo quando tutti i thread sono terminati
+        // (ovvero sono ritornati NULL dalla funzione consume_operations)
         xpthread_join(consumers[i], NULL, __LINE__, __FILE__);
     }
 
     
+    print_final_report(graph);
+
     bounded_buffer_destroy(&buffer);
     locker_destroy(locker);
     free(locker);

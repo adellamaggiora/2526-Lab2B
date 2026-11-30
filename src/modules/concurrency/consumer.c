@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <locker.h>
 #include <hash.h>
-#include "utils/xerrori.h"
+#include "io/output.h"
 
 void *consume_operations(void *arg)
 {
@@ -20,13 +20,21 @@ void *consume_operations(void *arg)
             return NULL;
         }
 
+        if (operation.u < 0 || operation.v < 0 || operation.u >= graph->node_count ||
+            operation.v >= graph->node_count || operation.u >= operation.v)
+        {
+            print_operation_result(&operation, graph, false);
+            continue;
+        }
+
         switch (operation.type)
         {
         case ADD_EDGE:
         {
             int locker_index = edge_hash_index(operation.u, operation.v, graph->gHash_length);
             locker_lock(locker, locker_index);
-            add_edge(graph, operation.u, operation.v, operation.weight);
+            bool success = add_edge(graph, operation.u, operation.v, operation.weight);
+            print_operation_result(&operation, graph, success);
             locker_unlock(locker, locker_index);
             break;
         }
@@ -34,7 +42,8 @@ void *consume_operations(void *arg)
         {
             int locker_index = edge_hash_index(operation.u, operation.v, graph->gHash_length);
             locker_lock(locker, locker_index);
-            remove_edge(graph, operation.u, operation.v);
+            bool success = remove_edge(graph, operation.u, operation.v);
+            print_operation_result(&operation, graph, success);
             locker_unlock(locker, locker_index);
             break;
         }
