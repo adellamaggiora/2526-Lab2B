@@ -477,3 +477,8 @@ In altre parole `exit()` termina direttamente tutto il programma da qualunque fu
     fprintf(stderr, "Errore\n");
     fprintf(file, "Nel file\n");
     ```
+
+
+## Concorrenza e race conditions
+
+- una data race nasce quando due thread accedono alla stessa posizione di memoria senza sincronizzazione e almeno uno la modifica.

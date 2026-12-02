@@ -67,13 +67,13 @@ arco *insert_edge_into_hash_table(arco **hash_table, int hash_table_length, int 
     arco *new_edge = build_edge(u, v, w);
     arco *current_edge = hash_table[edge_index];
 
-    // nessuna collisione
+    // nessuna collisione (bucket libero)
     if (current_edge == NULL)
     {
         hash_table[edge_index] = new_edge;
     }
     else
-    // se c'è collisione
+    // se c'è collisione (bucket con almeno un arco)
     {
         while (current_edge->next != NULL)
         {

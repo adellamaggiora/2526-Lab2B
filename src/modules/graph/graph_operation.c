@@ -28,13 +28,11 @@ bool add_edge(grafo *graph, int u, int v, int w)
         return false;
     }
 
-    // se u e v non appartengono alla stessa cCon allora devo aggiungere tale arco alla MSF
-    int u_cCon = graph->cCon[u];
-    int v_cCon = graph->cCon[v];
-
     // aggiunta di (u,v,w) alla tabella hash gHash
     arco *edge = insert_edge_into_hash_table(graph->gHash, graph->gHash_length, u, v, w);
-    if (u_cCon != v_cCon)
+
+    // se u e v non appartengono alla stessa cCon allora devo aggiungere tale arco alla MSF
+    if (graph->cCon[u] != graph->cCon[v])
     {
         edge->msf = true;
         graph->costoMSF += w;
