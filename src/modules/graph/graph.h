@@ -2,6 +2,7 @@
 #define GRAPH_H
 
 #include <stdbool.h>
+#include "concurrency/locker.h"
 
 /*
     ***************************************
@@ -49,12 +50,23 @@ typedef struct grafo
     int numCoCo;
     long costoMSF;
 
-    /*
+    /**********************************
         prop "extra" (aggiunte da me)
-    */
+    **********************************/
     int node_count;
     int edge_count;
     int gHash_length;
+
+    // concorrenza
+
+    locker component_locker;
+    // array di mutex (nmutex)
+    pthread_mutex_t *bucket_mutexes;
+    int nmutex;
+    pthread_mutex_t stats_mutex;
+
+    /******************************/
+
 } grafo;
 
 

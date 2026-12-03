@@ -11,7 +11,6 @@
 #include "graph/graph_operation.h"
 #include "utils/xerrori.h"
 #include "utils/debug.h"
-#include "locker.h"
 
 int main(int argc, char *argv[])
 {
@@ -35,18 +34,16 @@ int main(int argc, char *argv[])
     /***************************************************
         Consumatori: in attesa di estrarre dalla coda
     ****************************************************/
-    // condivisione del locker tra i consumatori
-    locker *locker = xmalloc(sizeof(*locker));
-    pthread_cond_t bucket_is_free;
-    pthread_mutex_t lock;
-    xpthread_cond_init(&bucket_is_free, NULL, __LINE__, __FILE__);
-    xpthread_mutex_init(&lock, NULL, __LINE__, __FILE__);
-    locker->buckets_length = graph->gHash_length;
-    locker->buckets = xcalloc(locker->buckets_length, sizeof(bool));
-    locker->lock = &lock;
-    locker->bucket_is_free = &bucket_is_free;
+    locker_init(&graph->component_locker, graph->node_count);
+    graph->nmutex = cli_args.nmutex;
+    graph->bucket_mutexes = xcalloc(graph->nmutex, sizeof(*graph->bucket_mutexes));
+    for (int i = 0; i < graph->nmutex; i++)
+    {
+        xpthread_mutex_init(&graph->bucket_mutexes[i], NULL, __LINE__, __FILE__);
+    }
+    xpthread_mutex_init(&graph->stats_mutex, NULL, __LINE__, __FILE__);
 
-    consumer_params params = {.buffer = &buffer, .graph = graph, .locker = locker};
+    consumer_params params = {.buffer = &buffer, .graph = graph};
 
     // consumatori che stanno in attesa di estrarre dal buffer
     pthread_t *consumers = xmalloc(cli_args.threads * sizeof(*consumers));
@@ -88,8 +85,13 @@ int main(int argc, char *argv[])
     print_final_report(graph);
 
     bounded_buffer_destroy(&buffer);
-    locker_destroy(locker);
-    free(locker);
+    locker_destroy(&graph->component_locker);
+    for (int i = 0; i < graph->nmutex; i++)
+    {
+        xpthread_mutex_destroy(&graph->bucket_mutexes[i], __LINE__, __FILE__);
+    }
+    free(graph->bucket_mutexes);
+    xpthread_mutex_destroy(&graph->stats_mutex, __LINE__, __FILE__);
     free_graph(graph);
     free(consumers);
 

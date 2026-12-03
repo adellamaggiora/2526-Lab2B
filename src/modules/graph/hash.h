@@ -11,6 +11,11 @@ arco *insert_edge_into_hash_table(arco **hash_table, int hash_table_length, int 
 // previous e' opzionale; se l'arco e' trovato riceve il precedente (NULL in testa)
 arco *find_edge_in_hash_table(arco **hash_table, int hash_table_length, int u, int v, arco **previous);
 
+pthread_mutex_t *edge_bucket_mutex(const grafo *graph, int u, int v);
+
+// L'arco resta valido finché il chiamante mantiene la componente prenotata.
+arco *find_edge_in_component(grafo *graph, int u, int v);
+
 // scollega e libera l'arco; previous e' ottenuto dalla ricerca nella hash
 void remove_edge_from_hash_table(arco **hash_table, int hash_table_length, arco *edge, arco *previous);
 

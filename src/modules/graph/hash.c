@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "graph/graph.h"
 #include "graph/hash.h"
+#include "utils/xerrori.h"
 
 
 
@@ -13,6 +14,21 @@ int edge_hash_index(int u, int v, int hash_table_length)
     // 31 numero primo
     size_t hash = u * 31 + v;
     return hash % hash_table_length;
+}
+
+pthread_mutex_t *edge_bucket_mutex(const grafo *graph, int u, int v)
+{
+    int bucket = edge_hash_index(u, v, graph->gHash_length);
+    return &graph->bucket_mutexes[bucket % graph->nmutex];
+}
+
+arco *find_edge_in_component(grafo *graph, int u, int v)
+{
+    pthread_mutex_t *mutex = edge_bucket_mutex(graph, u, v);
+    xpthread_mutex_lock(mutex, __LINE__, __FILE__);
+    arco *edge = find_edge_in_hash_table(graph->gHash, graph->gHash_length, u, v, NULL);
+    xpthread_mutex_unlock(mutex, __LINE__, __FILE__);
+    return edge;
 }
 
 int hash_table_length(int edge_count, double load_factor)

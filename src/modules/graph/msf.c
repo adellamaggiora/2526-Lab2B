@@ -137,7 +137,7 @@ arco *find_max_edge_on_mst_path(grafo *graph, int u, int v)
                 x = y;
                 y = tmp;
             }
-            arco *edge = find_edge_in_hash_table(graph->gHash, graph->gHash_length, x, y, NULL);
+            arco *edge = find_edge_in_component(graph, x, y);
             if (result == NULL || edge->weight > result->weight)
                 result = edge;
         }

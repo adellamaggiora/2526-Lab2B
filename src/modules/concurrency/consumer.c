@@ -1,15 +1,12 @@
 #include "concurrency/consumer.h"
 #include "utils/xerrori.h"
-#include <stddef.h>
-#include <locker.h>
-#include <hash.h>
 #include "io/output.h"
 
 void *consume_operations(void *arg)
 {
     consumer_params *params = arg;
     grafo *graph = params->graph;
-    locker *locker = params->locker;
+    locker *components = &graph->component_locker;
 
     while (true)
     {
@@ -27,28 +24,23 @@ void *consume_operations(void *arg)
             continue;
         }
 
-        switch (operation.type)
+        int u = operation.u;
+        int v = operation.v;
+        locked_component_ids locked_components = locker_lock(components, graph->cCon, u, v);
+        bool success;
+        if (operation.type == ADD_EDGE)
         {
-        case ADD_EDGE:
+            success = add_edge(graph, u, v, operation.weight);
+        }
+        else
         {
-            int locker_index = edge_hash_index(operation.u, operation.v, graph->gHash_length);
-            locker_lock(locker, locker_index);
-            bool success = add_edge(graph, operation.u, operation.v, operation.weight);
-            print_operation_result(&operation, graph, success);
-            locker_unlock(locker, locker_index);
-            break;
+            success = remove_edge(graph, u, v);
         }
-        case REMOVE_EDGE:
-        {
-            int locker_index = edge_hash_index(operation.u, operation.v, graph->gHash_length);
-            locker_lock(locker, locker_index);
-            bool success = remove_edge(graph, operation.u, operation.v);
-            print_operation_result(&operation, graph, success);
-            locker_unlock(locker, locker_index);
-            break;
-        }
-        default:
-            break;
-        }
+
+        xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
+        print_operation_result(&operation, graph, success);
+        xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
+
+        locker_unlock(components, graph->cCon, u, v, locked_components);
     }
 }
