@@ -1,0 +1,2 @@
+- il file compresso usa-nw va lasciato compresso o va scompattato e messo il file insieme agli altri?
+- la funzione `cancella-arco` deve chiamarsi necessariamente così oppure posso chiamarla anche `remove_edge` in quanto ho usato nomi in inglese?

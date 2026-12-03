@@ -21,8 +21,10 @@ int main(int argc, char *argv[])
     grafo *graph = parse_graph(file, cli_args.hash_size);
     fclose(file);
 
-    // debug_print_hash_table(graph->gHash, graph->gHash_length);
     mst_kruskal(graph);
+    debug_print_hash_table(graph->gHash, graph->gHash_length);
+    
+    fprintf(stderr, "primo risultato: \n");
     print_initial_result(graph);
 
     FILE *operations_file = xfopen(cli_args.operations_path, "r", __LINE__, __FILE__);

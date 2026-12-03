@@ -8,7 +8,7 @@ void print_initial_result(const grafo *graph)
 {
     assert(graph != NULL);
 
-    printf("%d %d %ld\n", graph->edge_count, graph->numCoCo, graph->costoMSF);
+    printf("%i %i %ld\n", graph->edge_count, graph->numCoCo, graph->costoMSF);
 }
 
 void print_operation_result(const graph_operation *operation, const grafo *graph, bool success)
@@ -20,17 +20,17 @@ void print_operation_result(const graph_operation *operation, const grafo *graph
     {
     case ADD_EDGE:
         if (success)
-            printf("+ %d %d %d %d %d %ld\n", operation->u, operation->v, operation->weight,
+            printf("+ %i %i %i %i %i %ld\n", operation->u, operation->v, operation->weight,
                    graph->edge_count, graph->numCoCo, graph->costoMSF);
         else
-            printf("+ %d %d %d 0\n", operation->u, operation->v, operation->weight);
+            printf("+ %i %i %i 0\n", operation->u, operation->v, operation->weight);
         break;
     case REMOVE_EDGE:
         if (success)
-            printf("- %d %d %d %d %ld\n", operation->u, operation->v,
+            printf("- %i %i %i %i %ld\n", operation->u, operation->v,
                    graph->edge_count, graph->numCoCo, graph->costoMSF);
         else
-            printf("- %d %d 0\n", operation->u, operation->v);
+            printf("- %i %i 0\n", operation->u, operation->v);
         break;
     default:
         break;
@@ -80,8 +80,8 @@ void print_final_report(const grafo *graph)
     free(seen_components);
 
     double average_length = nonempty_buckets > 0 ? (double)edge_count / nonempty_buckets : 0.0;
-    printf("Numero posizioni non vuote: %d\n", nonempty_buckets);
-    printf("Lunghezza media liste: %.7f\n", average_length);
-    printf("Lunghezza massima liste: %d\n", max_length);
-    printf("%d %d %ld\n", edge_count, component_count, msf_cost);
+    printf("Numero posizioni non vuote: %i\n", nonempty_buckets);
+    printf("Lunghezza media liste: %.f\n", average_length);
+    printf("Lunghezza massima liste: %i\n", max_length);
+    printf("%i %i %ld\n", edge_count, component_count, msf_cost);
 }

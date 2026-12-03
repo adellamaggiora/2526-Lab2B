@@ -51,6 +51,12 @@
 
 - Una funzione che ritorna una `struct` non può ritornare `NULL`; questo è un valore per puntatori, non per una `struct`.
 
+- L’utilizzo degli apici singoli anziché doppi in `fprintf` genera una costante multicarattere di tipo `int` anziché una stringa; tale valore viene interpretato come un indirizzo di memoria, il cui accesso può causare un segmentation fault.
+
+- In printf, %f è corretto sia per float sia per double, perché gli argomenti di tipo float vengono automaticamente promossi a double.
+
+- Nella funzione di cancellazione, se l'arco (u,v) appartiene alla MSF, viene prima rimosso da gHash e da vicini. Poi Lu e Lv si costruiscono con due visite in ampiezza (BFS) successive, una da u e una da v, che seguono solo gli archi con msf == true. Poiché l'arco è già stato tolto, nessuna visita può attraversarlo, quindi ciascuna raggiunge esattamente i nodi del proprio sottoalbero.
+
 ```c 
 int hash_edge(const arco *edge, int hash_table_length)
 ```
