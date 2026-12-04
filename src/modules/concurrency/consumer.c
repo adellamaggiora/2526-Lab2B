@@ -20,12 +20,15 @@ void *consume_operations(void *arg)
         int v = operation.v;
         bool nodes_valid = check_operation_nodes(graph, u, v);
         locked_component_ids locked_components = {.u = 0, .v = 0};
+
+        // di quanto si incrementano/decrementano i vari contatori
         operation_result result = {
             .valid = false,
             .edges_delta = 0,
             .components_delta = 0,
             .cost_delta = 0
         };
+        
         if (nodes_valid)
         {
             locked_components = locker_lock(components, graph->cCon, u, v);

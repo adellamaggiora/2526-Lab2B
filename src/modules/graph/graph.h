@@ -60,7 +60,7 @@ typedef struct grafo
     // concorrenza
 
     locker component_locker;
-    // array di mutex (nmutex)
+    // array di mutex (nmutex) che protegge le liste della gHash
     pthread_mutex_t *hash_bucket_mutexes;
     int nmutex;
     // Protegge edge_count, numCoCo e costoMSF durante aggiornamento e stampa.

@@ -12,6 +12,8 @@ bool check_operation_nodes(const grafo *graph, int u, int v)
 {
     assert(graph != NULL);
 
+    // u < v è un invariante delle specifiche
+    // dato che il grafo non è orientato e non ha self-loop avremo sempre `u<v`. 
     return u >= 0 && v >= 0 && u < graph->node_count && v < graph->node_count && u < v;
 }
 
@@ -48,19 +50,29 @@ operation_result add_edge(grafo *graph, int u, int v, int w)
         return result;
     }
 
+    // Prendo il mutex prima di cercare. Anche un thread su un'altra
+    // componente può modificare lo stesso bucket, potrebbe cancellare
+    // un altro arco sempre dentro lo stesso bucket
     pthread_mutex_t *hash_bucket_mutex = get_hash_bucket_mutex(graph, u, v);
     xpthread_mutex_lock(hash_bucket_mutex, __LINE__, __FILE__);
+
+    // se un arco è già esistente nel grafo allora non posso aggiungerlo
     if (find_edge_in_hash_table(graph->gHash, graph->gHash_length, u, v, NULL) != NULL)
     {
         xpthread_mutex_unlock(hash_bucket_mutex, __LINE__, __FILE__);
         return result;
     }
 
+    // altrimenti lo inserisco
     arco *edge = insert_edge_into_hash_table(graph->gHash, graph->gHash_length, u, v, w);
     xpthread_mutex_unlock(hash_bucket_mutex, __LINE__, __FILE__);
 
     result.valid = true;
+    // gli archi si sono incrementati di 1
     result.edges_delta = 1;
+
+
+    // se le due componenti connesse di u e v sono diverse
     if (graph->cCon[u] != graph->cCon[v])
     {
         edge->msf = true;
@@ -70,6 +82,7 @@ operation_result add_edge(grafo *graph, int u, int v, int w)
     }
     else
     {
+        // sostituzione dell'arco massimo nel MST
         arco *max_edge = find_max_edge_on_mst_path(graph, u, v);
         if (max_edge != NULL && w < max_edge->weight)
         {
@@ -147,6 +160,8 @@ static void split_component(grafo *graph, int old_id, visit_queue *small, visit_
     xpthread_mutex_unlock(&components->mutex, __LINE__, __FILE__);
 }
 
+
+// cancellazione di un arco
 operation_result remove_edge(grafo *graph, int u, int v)
 {
     operation_result result = {
