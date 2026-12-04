@@ -63,7 +63,8 @@ typedef struct grafo
     // array di mutex (nmutex)
     pthread_mutex_t *bucket_mutexes;
     int nmutex;
-    pthread_mutex_t stats_mutex;
+    // Protegge edge_count, numCoCo e costoMSF durante aggiornamento e stampa.
+    pthread_mutex_t counters_mutex;
 
     /******************************/
 
@@ -86,9 +87,5 @@ void add_vicini(grafo *graph, const arco *edge);
 
 // rimuove u dai vicini di v e viceversa
 void remove_vicini(grafo *graph, const arco *edge);
-
-// l'indice dell'array è l'id del nodo, il valore booleano indica se è stato visitato oppure no
-bool *bfs(const grafo *graph, int start, bool only_msf);
-
 
 #endif

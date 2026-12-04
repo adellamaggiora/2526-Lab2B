@@ -13,34 +13,45 @@ void *consume_operations(void *arg)
         graph_operation operation = dequeue_operation(params->buffer);
         if (operation.type == END_OPERATIONS)
         {
-            // esco dal ciclo while
             return NULL;
-        }
-
-        // controllo della validità dei nodi dell'operazione
-        if (!check_operation_nodes(graph, operation.u, operation.v))
-        {
-            print_operation_result(&operation, graph, false);
-            continue;
         }
 
         int u = operation.u;
         int v = operation.v;
-        locked_component_ids locked_components = locker_lock(components, graph->cCon, u, v);
-        bool success;
-        if (operation.type == ADD_EDGE)
+        bool nodes_valid = check_operation_nodes(graph, u, v);
+        locked_component_ids locked_components = {.u = 0, .v = 0};
+        operation_result result = {
+            .valid = false,
+            .edges_delta = 0,
+            .components_delta = 0,
+            .cost_delta = 0
+        };
+        if (nodes_valid)
         {
-            success = add_edge(graph, u, v, operation.weight);
-        }
-        else
-        {
-            success = remove_edge(graph, u, v);
+            locked_components = locker_lock(components, graph->cCon, u, v);
+            if (operation.type == ADD_EDGE)
+            {
+                result = add_edge(graph, u, v, operation.weight);
+            }
+            else
+            {
+                result = remove_edge(graph, u, v);
+            }
         }
 
-        xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-        print_operation_result(&operation, graph, success);
-        xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
+        xpthread_mutex_lock(&graph->counters_mutex, __LINE__, __FILE__);
+        if (result.valid)
+        {
+            graph->edge_count += result.edges_delta;
+            graph->numCoCo += result.components_delta;
+            graph->costoMSF += result.cost_delta;
+        }
+        print_operation_result(&operation, graph, result.valid);
+        xpthread_mutex_unlock(&graph->counters_mutex, __LINE__, __FILE__);
 
-        locker_unlock(components, graph->cCon, u, v, locked_components);
+        if (nodes_valid)
+        {
+            locker_unlock(components, graph->cCon, u, v, locked_components);
+        }
     }
 }

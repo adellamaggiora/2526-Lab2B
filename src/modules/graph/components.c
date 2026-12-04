@@ -39,11 +39,9 @@ void merge_connected_components(grafo *graph, int u, int v)
     {
         // aggiorno la cCon più grande
         if (graph->cCon[i] == max_cCon)
+        {
             graph->cCon[i] = min_cCon;
+        }
     }
     xpthread_mutex_unlock(mutex, __LINE__, __FILE__);
-
-    xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-    graph->numCoCo--;
-    xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
 }

@@ -1,12 +1,18 @@
 # Foresta di copertura minima (MSF)
 
-## Quando viene cancellato un arco
+## Quando cancello un arco
 
-Se l'arco `(u, v)` faceva parte della MSF, appena lo tolgo, l'albero che lo conteneva si spezza in due. Per vedere quali nodi sono rimasti dalla parte di `u` e quali dalla parte di `v`, `remove_edge` faccio due BFS, una per estremo. In entrambe le visite segue solo gli archi della MSF, cioè quelli con `msf == true` nelle liste `vicini`.
+Se l'arco era fuori dalla MSF, lo tolgo da `gHash` e da `vicini` e ho finito. Se era nella MSF, l'albero si spezza in due. Parto da `u` e da `v` con due code e faccio un passo di BFS per parte finché una delle due finisce.
 
-Per la visita usiamo una coda circolare FIFO e un array di booleani, uno per nodo. Mettiamo in coda il nodo di partenza e lo segniamo subito come visitato. Poi prendiamo un nodo dalla coda, guardiamo i suoi vicini e accodiamo quelli che possiamo raggiungere e che non abbiamo ancora segnato. Segnarli quando entrano in coda evita di inserirli due volte.
+`bfs_step` prende il primo nodo in coda e mette in fondo i vicini con `msf == true`, saltando il padre. La coda cresce man mano e tiene anche i nodi già estratti. Quando una visita finisce, ho già la lista dei nodi di quel lato.
 
-Alla fine teniamo i due array dei visitati, `Lu` per la visita partita da `u` e `Lv` per quella partita da `v`. Per esempio, `Lu[i]` ci dice se abbiamo raggiunto il nodo `i` partendo da `u`. A questo punto guardiamo gli archi che partono dai nodi di `Lu` e arrivano in `Lv`, cercando quello che pesa meno. Se c'è, entra nella MSF. Se non c'è, i due gruppi rimangono seprati anche nel grafo. In quel caso aggiorniamo `cCon` usando come ID di ogni componente il suo nodo più piccolo.
+Ordino i nodi del lato che ha finito per primo. `find_replacement_edge` guarda i loro vicini e cerca l'arco meno pesante che esce da quel lato. Uso `bsearch` per capire se un vicino è fuori, poi vado nella hash una volta sola per recuperare l'arco scelto.
+
+Se trovo un arco lo metto nella MSF. Altrimenti i due pezzi restano separati. Quello col minimo originale tiene il vecchio ID e `split_component` aggiorna `cCon` solo per l'altro. Se l'altro è il lato grande, prima finisco la sua BFS.
+
+## Quando aggiungo un arco
+
+Se i due nodi sono in componenti diverse, aggiungo l'arco alla MSF e unisco le componenti. Se sono già nella stessa componente, uso `bfs` da `u` e mi fermo appena accodo `v`. Risalgo i padri per trovare l'arco più pesante del cammino e lo sostituisco se quello nuovo pesa meno.
 
 ## Come lavorano i thread
 
@@ -16,6 +22,8 @@ Dopo aver controllato `u` e `v`, il consumatore guarda in `cCon` a quali compone
 
 Due archi di componenti diverse possono comunque trovarsi nello stesso bucket di `gHash`. Per questo, quando accede alla lista del bucket `i`, il thread prende il mutex `i % nmutex`, con `nmutex` impostato da `-M`. Quando cancella un arco, tiene quel mutex dalla ricerca fino alla rimozione. Così un altro thread non può cambiare la lista mentre il primo sta ancora usando il puntatore all'arco precedente. Il thread prende il mutex del bucket solo dopo aver prenotato le componenti e lo lascia appena finito l'accesso alla lista.
 
-Se dobbiamo aggiornare `cCon`, riprendiamo il mutex del `locker`. In caso di divisione, segniamo come occupato anche il nuovo ID prima di scriverlo in `cCon`. I contatori `edge_count`, `numCoCo` e `costoMSF` hanno un loro mutex, usato sia per aggiornarli sia per leggerli durante la `printf`. Una riga può già includere parte degli aggiornamenti di un'altra operazone in corso. Dopo la stampa liberiamo sia gli ID prenotati all'inizio sia quelli attuali, poi facciamo un broadcast per svegliare chi sta aspettando.
+Se devo aggiornare `cCon`, riprendo il mutex del `locker`. In caso di divisione, segno come occupato anche il nuovo ID prima di scriverlo in `cCon`.
+
+`add_edge` e `remove_edge` restituiscono l'esito e di quanto cambiano `edge_count`, `numCoCo` e `costoMSF`. Il consumatore prende `counters_mutex`, aggiorna i tre valori se l'operazione è valida e stampa l'esito prima di lasciare il mutex. Per un'operazione invalida stampa `0` come esito. Dopo la stampa, se aveva prenotato delle componenti, libera sia gli ID prenotati all'inizio sia quelli attuali e sveglia i thread in attesa.
 
 Prendiamo due componenti separate, `{1, 2, 3}` e `{8, 9, 10}`. La rimozione `- 1 2` e l'aggiunta `+ 8 10 4` possono andare avanti insieme, anche se per un breve accesso alla hash devono aspettarsi quando usano lo stesso mutex. Un'aggiunta come `+ 2 8 4` ha bisogno di entrambe le componenti e deve aspettare che siano libere. Quando due consumatori vogliono lavorare sulla stessa componente, parte per primo quello che riesce a prenotarla.

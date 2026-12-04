@@ -2,6 +2,7 @@
 #include "graph/msf.h"
 #include "graph/hash.h"
 #include "graph/union_find.h"
+#include "graph/visit.h"
 #include "utils/xerrori.h"
 #include <stdlib.h>
 #include "utils/debug.h"
@@ -54,7 +55,7 @@ void mst_kruskal(grafo *graph)
     graph->vicini = xcalloc(graph->node_count, sizeof(elemento *));
 
     // iterazione su archi
-    for (size_t i = 0; i < graph->edge_count; i++)
+    for (int i = 0; i < graph->edge_count; i++)
     {
         arco *edge = edge_list[i];
         uf_node *u = &uf_node_list[edge->u];
@@ -98,82 +99,26 @@ arco *find_max_edge_on_mst_path(grafo *graph, int u, int v)
     assert(graph != NULL);
     assert(u >= 0 && u < graph->node_count);
     assert(v >= 0 && v < graph->node_count);
+
+    visit_queue queue;
+    visit_queue_init(&queue, u);
+    int target_index = bfs(graph, &queue, v);
     arco *result = NULL;
-
-    int *parent = xmalloc(graph->node_count * sizeof(int));
-    int *queue = xmalloc(graph->node_count * sizeof(int));
-    for (int i = 0; i < graph->node_count; i++)
-        parent[i] = -1;
-
-    int head = 0, tail = 0;
-    parent[u] = u;
-    queue[tail++] = u;
-
-    // bfs considerando solo gli archi della MSF
-    while (head < tail && parent[v] == -1)
+    for (int index = target_index; index > 0; index = queue.parents[index])
     {
-        int node = queue[head++];
-        for (elemento *neighbour = graph->vicini[node]; neighbour != NULL; neighbour = neighbour->next)
+        int parent_index = queue.parents[index];
+        int x = queue.nodes[parent_index];
+        int y = queue.nodes[index];
+        int a = x < y ? x : y;
+        int b = x < y ? y : x;
+        arco *edge = find_edge_in_component(graph, a, b);
+        assert(edge != NULL);
+        if (result == NULL || edge->weight > result->weight)
         {
-            if (neighbour->msf && parent[neighbour->id] == -1)
-            {
-                parent[neighbour->id] = node;
-                queue[tail++] = neighbour->id;
-            }
+            result = edge;
         }
     }
 
-    // se v e' raggiungibile cerco l'arco massimo risalendo i parent
-    if (parent[v] != -1)
-    {
-        for (int node = v; node != u; node = parent[node])
-        {
-            int x = parent[node];
-            int y = node;
-            // nella hash gli archi hanno sempre u < v
-            if (x > y)
-            {
-                int tmp = x;
-                x = y;
-                y = tmp;
-            }
-            arco *edge = find_edge_in_component(graph, x, y);
-            if (result == NULL || edge->weight > result->weight)
-                result = edge;
-        }
-    }
-
-    free(parent);
-    free(queue);
-
+    visit_queue_free(&queue);
     return result;
-}
-
-// sia nell'array vicini che nella tabella hash
-void remove_edge_from_msf(grafo *graph, arco *edge)
-{
-    assert(graph != NULL);
-    assert(graph->vicini != NULL);
-    assert(edge != NULL);
-
-    edge->msf = false;
-
-    // aggiorno il flag anche nelle due liste di adiacenza
-    for (elemento *neighbour = graph->vicini[edge->u]; neighbour != NULL; neighbour = neighbour->next)
-    {
-        if (neighbour->id == edge->v)
-        {
-            neighbour->msf = false;
-            break;
-        }
-    }
-
-    for (elemento *neighbour = graph->vicini[edge->v]; neighbour != NULL; neighbour = neighbour->next)
-    {
-        if (neighbour->id == edge->u)
-        {
-            neighbour->msf = false;
-            break;
-        }
-    }
 }

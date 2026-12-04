@@ -19,6 +19,14 @@
 
     Nell'ultima riga `(graph_operation){...}` è un **compound literal**. Negli esempi con `{.type = ...}`, gli altri campi interi (`u`, `v`, `weight`) vengono impostati a zero.
 
+- **Inizializzazione designata di `locked_component_ids`**. I nomi `.u` e `.v` indicano quale campo riceve ciascun valore.
+
+    ```c
+    locked_component_ids locked_components = {.u = 0, .v = 0};
+    ```
+
+    La forma abbreviata `{0}` dà lo stesso risultato. Mette lo `0` esplicito nel primo campo (`u`) e il C inizializza il campo omesso (`v`) a `0`. In `consumer.c`, quando i nodi sono validi, `locker_lock(...)` restituisce la struct con gli ID effettivi e l'assegnamento successivo la copia in `locked_components`.
+
 - **Struct annidate per valore**: un campo come `circular_buffer queue;` incorpora la struct interna nella memoria della struct esterna. Quando crei un `bounded_buffer`, esiste anche la sua `queue`, con la stessa durata e senza un'allocazione separata.
 
     ```c

@@ -1,5 +1,4 @@
 #include "graph/graph.h"
-#include "data_structures/circular_buffer.h"
 #include "utils/xerrori.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -57,7 +56,7 @@ arco *build_edge(int u, int v, int w)
 
 void free_graph(grafo *graph)
 {
-    for (size_t i = 0; i < graph->gHash_length; i++)
+    for (int i = 0; i < graph->gHash_length; i++)
     {
         arco *edge = graph->gHash[i];
         while (edge != NULL)
@@ -94,7 +93,7 @@ arco **edge_pointers_list(grafo *graph)
     arco **list = xmalloc(graph->edge_count * sizeof(arco *));
     size_t edge_idx = 0;
 
-    for (size_t i = 0; i < graph->gHash_length; i++)
+    for (int i = 0; i < graph->gHash_length; i++)
     {
         arco *edge = graph->gHash[i];
         while (edge != NULL)
@@ -137,51 +136,4 @@ void remove_vicini(grafo *graph, const arco *edge)
 
     remove_vicino(&graph->vicini[edge->u], edge->v);
     remove_vicino(&graph->vicini[edge->v], edge->u);
-}
-
-
-bool *bfs(const grafo *graph, int start, bool only_msf)
-{
-    assert(graph != NULL);
-    assert(graph->vicini != NULL);
-    assert(start >= 0 && start < graph->node_count);
-
-    bool *visited_nodes = xcalloc(graph->node_count, sizeof(bool));
-
-    circular_buffer queue;
-    circular_buffer_init(&queue, graph->node_count, sizeof(int));
-
-    // Segno il nodo come visitato appena lo metto in coda.
-    visited_nodes[start] = true;
-    circular_buffer_push(&queue, &start);
-
-    while (!circular_buffer_is_empty(&queue))
-    {
-        int node;
-        circular_buffer_pop(&queue, &node);
-
-        elemento *neighbour = graph->vicini[node];
-        while (neighbour != NULL)
-        {
-            bool can_follow_edge = true;
-            if (only_msf)
-            {
-                can_follow_edge = neighbour->msf;
-            }
-
-            int neighbour_id = neighbour->id;
-
-            if (can_follow_edge && !visited_nodes[neighbour_id])
-            {
-                visited_nodes[neighbour_id] = true;
-                circular_buffer_push(&queue, &neighbour_id);
-            }
-
-            // scorro in avanti neighbour
-            neighbour = neighbour->next;
-        }
-    }
-
-    circular_buffer_destroy(&queue);
-    return visited_nodes;
 }

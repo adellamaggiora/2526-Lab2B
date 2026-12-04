@@ -41,7 +41,7 @@ int main(int argc, char *argv[])
     {
         xpthread_mutex_init(&graph->bucket_mutexes[i], NULL, __LINE__, __FILE__);
     }
-    xpthread_mutex_init(&graph->stats_mutex, NULL, __LINE__, __FILE__);
+    xpthread_mutex_init(&graph->counters_mutex, NULL, __LINE__, __FILE__);
 
     consumer_params params = {.buffer = &buffer, .graph = graph};
 
@@ -91,7 +91,7 @@ int main(int argc, char *argv[])
         xpthread_mutex_destroy(&graph->bucket_mutexes[i], __LINE__, __FILE__);
     }
     free(graph->bucket_mutexes);
-    xpthread_mutex_destroy(&graph->stats_mutex, __LINE__, __FILE__);
+    xpthread_mutex_destroy(&graph->counters_mutex, __LINE__, __FILE__);
     free_graph(graph);
     free(consumers);
 

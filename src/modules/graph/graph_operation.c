@@ -1,9 +1,9 @@
 #include "graph/graph_operation.h"
+#include "graph/components.h"
+#include "graph/hash.h"
 #include "graph/msf.h"
-#include <hash.h>
-#include <components.h>
+#include "graph/visit.h"
 #include "utils/xerrori.h"
-#include "debug.h"
 #include <assert.h>
 #include <stdlib.h>
 
@@ -14,160 +14,207 @@ bool check_operation_nodes(const grafo *graph, int u, int v)
     return u >= 0 && v >= 0 && u < graph->node_count && v < graph->node_count && u < v;
 }
 
-bool add_edge(grafo *graph, int u, int v, int w)
+static void set_vicini_msf(grafo *graph, int a, int b, bool value)
 {
-    // se gli identificatori dei nodi non sono validi
+    elemento *from_a = graph->vicini[a];
+    while (from_a != NULL && from_a->id < b)
+    {
+        from_a = from_a->next;
+    }
+    assert(from_a != NULL && from_a->id == b);
+    from_a->msf = value;
+
+    elemento *from_b = graph->vicini[b];
+    while (from_b != NULL && from_b->id < a)
+    {
+        from_b = from_b->next;
+    }
+    assert(from_b != NULL && from_b->id == a);
+    from_b->msf = value;
+}
+
+operation_result add_edge(grafo *graph, int u, int v, int w)
+{
+    operation_result result = {
+        .valid = false,
+        .edges_delta = 0,
+        .components_delta = 0,
+        .cost_delta = 0
+    };
+
     if (!check_operation_nodes(graph, u, v))
     {
-        return false;
+        return result;
     }
 
     pthread_mutex_t *bucket_mutex = edge_bucket_mutex(graph, u, v);
     xpthread_mutex_lock(bucket_mutex, __LINE__, __FILE__);
-    // se l'arco e' gia' presente l'operazione non e' valida
     if (find_edge_in_hash_table(graph->gHash, graph->gHash_length, u, v, NULL) != NULL)
     {
         xpthread_mutex_unlock(bucket_mutex, __LINE__, __FILE__);
-        return false;
+        return result;
     }
 
-    // aggiunta di (u,v,w) alla tabella hash gHash
     arco *edge = insert_edge_into_hash_table(graph->gHash, graph->gHash_length, u, v, w);
     xpthread_mutex_unlock(bucket_mutex, __LINE__, __FILE__);
 
-    // Il locker ha già prenotato le componenti di u e v, i loro ID sono stabili.
-    // se u e v non appartengono alla stessa cCon allora devo aggiungere tale arco alla MSF
+    result.valid = true;
+    result.edges_delta = 1;
     if (graph->cCon[u] != graph->cCon[v])
     {
         edge->msf = true;
-        xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-        graph->costoMSF += w;
-        xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
-        // aggiornamento dell'array cCon delle componenti connesse
+        result.cost_delta = w;
+        result.components_delta = -1;
         merge_connected_components(graph, u, v);
     }
     else
     {
-        // bfs fino da u a v nell'mst
         arco *max_edge = find_max_edge_on_mst_path(graph, u, v);
-        // se il peso del nuovo arco (u, v, w)
-        // è minore del peso max di un arco nel cammino allora lo sostituisco
         if (max_edge != NULL && w < max_edge->weight)
         {
-            remove_edge_from_msf(graph, max_edge);
+            result.cost_delta = (long)w - max_edge->weight;
+            max_edge->msf = false;
+            set_vicini_msf(graph, max_edge->u, max_edge->v, false);
             edge->msf = true;
-            xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-            graph->costoMSF = graph->costoMSF + (long)w - max_edge->weight;
-            xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
         }
     }
 
-    // aggiunta di u alla lista vicini[v] e di v alla lista dei vicini[u]
     add_vicini(graph, edge);
-    xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-    graph->edge_count++;
-    xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
-
-    return true;
+    return result;
 }
 
-bool remove_edge(grafo *graph, int u, int v)
+// Parto dal lato più piccolo e cerco l'arco meno costoso che ricollega i due pezzi.
+static arco *find_replacement_edge(grafo *graph, const visit_queue *small)
 {
-    // se gli identificatori dei nodi non sono validi
+    int min_x = -1;
+    int min_y = -1;
+    int min_weight = 0;
+    for (int i = 0; i < small->length; i++)
+    {
+        int node = small->nodes[i];
+        for (const elemento *neighbor = graph->vicini[node]; neighbor != NULL; neighbor = neighbor->next)
+        {
+            if ((min_x == -1 || neighbor->w < min_weight) &&
+                !component_contains(small, neighbor->id))
+            {
+                min_x = node;
+                min_y = neighbor->id;
+                min_weight = neighbor->w;
+            }
+        }
+    }
+
+    if (min_x == -1)
+    {
+        return NULL;
+    }
+
+    int a = min_x < min_y ? min_x : min_y;
+    int b = min_x < min_y ? min_y : min_x;
+    arco *replacement = find_edge_in_component(graph, a, b);
+    assert(replacement != NULL);
+    return replacement;
+}
+
+// Il pezzo col minimo originale tiene il suo ID. All'altro ne assegno uno nuovo.
+static void split_component(grafo *graph, int old_id, visit_queue *small, visit_queue *large)
+{
+    visit_queue *nodes_to_update = small;
+    int new_id = small->nodes[0];
+
+    if (new_id == old_id)
+    {
+        bfs(graph, large, BFS_NO_TARGET);
+        nodes_to_update = large;
+        new_id = large->nodes[0];
+        for (int i = 1; i < large->length; i++)
+        {
+            if (large->nodes[i] < new_id)
+            {
+                new_id = large->nodes[i];
+            }
+        }
+    }
+
+    locker *components = &graph->component_locker;
+    xpthread_mutex_lock(&components->mutex, __LINE__, __FILE__);
+    components->busy[new_id] = true;
+    for (int i = 0; i < nodes_to_update->length; i++)
+    {
+        graph->cCon[nodes_to_update->nodes[i]] = new_id;
+    }
+    xpthread_mutex_unlock(&components->mutex, __LINE__, __FILE__);
+}
+
+operation_result remove_edge(grafo *graph, int u, int v)
+{
+    operation_result result = {
+        .valid = false,
+        .edges_delta = 0,
+        .components_delta = 0,
+        .cost_delta = 0
+    };
+
     if (!check_operation_nodes(graph, u, v))
     {
-        return false;
+        return result;
     }
 
     pthread_mutex_t *bucket_mutex = edge_bucket_mutex(graph, u, v);
     xpthread_mutex_lock(bucket_mutex, __LINE__, __FILE__);
     arco *previous = NULL;
     arco *edge = find_edge_in_hash_table(graph->gHash, graph->gHash_length, u, v, &previous);
-    // se l'arco non è nella tabella hash
-    if (edge == NULL)
+    bool exists = edge != NULL;
+    arco removed;
+    if (exists)
     {
-        xpthread_mutex_unlock(bucket_mutex, __LINE__, __FILE__);
-        return false;
+        removed = *edge;
+        remove_edge_from_hash_table(graph->gHash, graph->gHash_length, edge, previous);
     }
-
-    arco removed = *edge;
-    remove_edge_from_hash_table(graph->gHash, graph->gHash_length, edge, previous);
     xpthread_mutex_unlock(bucket_mutex, __LINE__, __FILE__);
-    remove_vicini(graph, &removed);
 
-    xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-    graph->edge_count--;
-    if (removed.msf)
-        graph->costoMSF -= removed.weight;
-    xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
-
-    if (removed.msf)
+    if (!exists)
     {
-        // se elimino un arco che appartiene al MST allora la cCon potrebbe cambiare
-
-        bool *Lu = bfs(graph, u, true);
-        bool *Lv = bfs(graph, v, true);
-
-        // cerco l'arco di peso minimo che collega i due sottoalberi
-        arco *min_edge = NULL;
-        for (int i = 0; i < graph->node_count; i++)
-        {
-            if (!Lu[i])
-                continue;
-
-            for (elemento *neighbour = graph->vicini[i]; neighbour != NULL; neighbour = neighbour->next)
-            {
-                if (Lv[neighbour->id] && (min_edge == NULL || neighbour->w < min_edge->weight))
-                {
-                    int x = i < neighbour->id ? i : neighbour->id;
-                    int y = i < neighbour->id ? neighbour->id : i;
-                    min_edge = find_edge_in_component(graph, x, y);
-                }
-            }
-        }
-
-        if (min_edge != NULL)
-        {
-            remove_vicini(graph, min_edge);
-            min_edge->msf = true;
-            add_vicini(graph, min_edge);
-            xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-            graph->costoMSF += min_edge->weight;
-            xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
-        }
-        else
-        {
-            // i due sottoalberi diventano componenti connesse distinte
-            int min_u = u;
-            int min_v = v;
-            for (int i = 0; i < graph->node_count; i++)
-            {
-                if (Lu[i] && i < min_u)
-                    min_u = i;
-                if (Lv[i] && i < min_v)
-                    min_v = i;
-            }
-
-            locker *components = &graph->component_locker;
-            xpthread_mutex_lock(&components->mutex, __LINE__, __FILE__);
-            components->busy[min_u] = true;
-            components->busy[min_v] = true;
-            for (int i = 0; i < graph->node_count; i++)
-            {
-                if (Lu[i])
-                    graph->cCon[i] = min_u;
-                if (Lv[i])
-                    graph->cCon[i] = min_v;
-            }
-            xpthread_mutex_unlock(&components->mutex, __LINE__, __FILE__);
-            xpthread_mutex_lock(&graph->stats_mutex, __LINE__, __FILE__);
-            graph->numCoCo++;
-            xpthread_mutex_unlock(&graph->stats_mutex, __LINE__, __FILE__);
-        }
-
-        free(Lu);
-        free(Lv);
+        return result;
     }
 
-    return true;
+    remove_vicini(graph, &removed);
+    result.valid = true;
+    result.edges_delta = -1;
+    if (!removed.msf)
+    {
+        return result;
+    }
+
+    result.cost_delta = -(long)removed.weight;
+    visit_queue u_queue;
+    visit_queue v_queue;
+    visit_queue_init(&u_queue, u);
+    visit_queue_init(&v_queue, v);
+    while (!visit_queue_done(&u_queue) && !visit_queue_done(&v_queue))
+    {
+        bfs_step(graph, &u_queue, BFS_NO_TARGET);
+        bfs_step(graph, &v_queue, BFS_NO_TARGET);
+    }
+
+    visit_queue *small = visit_queue_done(&u_queue) ? &u_queue : &v_queue;
+    visit_queue *large = small == &u_queue ? &v_queue : &u_queue;
+    qsort(small->nodes, small->length, sizeof(*small->nodes), compare_int);
+
+    arco *replacement = find_replacement_edge(graph, small);
+    if (replacement != NULL)
+    {
+        replacement->msf = true;
+        set_vicini_msf(graph, replacement->u, replacement->v, true);
+        result.cost_delta += replacement->weight;
+    }
+    else
+    {
+        split_component(graph, graph->cCon[u], small, large);
+        result.components_delta = 1;
+    }
+
+    visit_queue_free(&u_queue);
+    visit_queue_free(&v_queue);
+    return result;
 }
