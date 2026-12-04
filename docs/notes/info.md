@@ -455,6 +455,15 @@ ad esempio
 
 - gli `assert` vengono rimossi compilando con `-DNDEBUG`: non usarli per validare gli input o eseguire operazioni necessarie. La loro condizione non deve avere effetti collaterali, come modificare il grafo o chiamare una funzione che deve comunque essere eseguita.
 
+- **Quando usarlo.** Metti un `assert` dove il codice dovrebbe garantire una proprietà interna, per esempio all'ingresso di una funzione o dopo un'operazione che deve riuscire. Nel buffer il mutex resta acquisito tra il controllo dello spazio e l'inserimento. Se l'inserimento fallisce, l'assert segnala un bug nel protocollo.
+
+    ```c
+    bool inserted = circular_buffer_push(&buffer->queue, &operation);
+    assert(inserted);
+    ```
+
+    La chiamata a `circular_buffer_push` resta fuori dall'assert, così l'inserimento avviene anche con `-DNDEBUG`.
+
 - `return false;` esce soltanto dalla funzione corrente e restituisce un esito al chiamante, che decide come proseguire. `printf`/`fprintf` stampano un messaggio ma non interrompono il normale flusso del programma. Un `assert` fallito, invece, termina tutto il programma: segnala un bug, non un normale esito negativo.
 
 - in C gli errori vengono spesso rappresentati come valori di ritorno e propagati manualmente.

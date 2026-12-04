@@ -81,7 +81,7 @@ void print_final_report(const grafo *graph)
 
     double average_length = nonempty_buckets > 0 ? (double)edge_count / nonempty_buckets : 0.0;
     printf("Numero posizioni non vuote: %i\n", nonempty_buckets);
-    printf("Lunghezza media liste: %.f\n", average_length);
+    printf("Lunghezza media liste: %.7f\n", average_length);
     printf("Lunghezza massima liste: %i\n", max_length);
     printf("%i %i %ld\n", edge_count, component_count, msf_cost);
 }

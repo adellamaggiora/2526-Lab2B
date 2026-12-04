@@ -146,14 +146,13 @@ bool *bfs(const grafo *graph, int start, bool only_msf)
     assert(graph->vicini != NULL);
     assert(start >= 0 && start < graph->node_count);
 
-    bool *nodes = xcalloc(graph->node_count, sizeof(bool));
+    bool *visited_nodes = xcalloc(graph->node_count, sizeof(bool));
 
     circular_buffer queue;
     circular_buffer_init(&queue, graph->node_count, sizeof(int));
 
-    // è visitato (true) appena va nella coda
-    // (anche prima di fare la pop, non uso coplore grigio)
-    nodes[start] = true;
+    // Segno il nodo come visitato appena lo metto in coda.
+    visited_nodes[start] = true;
     circular_buffer_push(&queue, &start);
 
     while (!circular_buffer_is_empty(&queue))
@@ -161,21 +160,28 @@ bool *bfs(const grafo *graph, int start, bool only_msf)
         int node;
         circular_buffer_pop(&queue, &node);
 
-        elemento *neighbours_list = graph->vicini[node];
-        while (neighbours_list != NULL)
+        elemento *neighbour = graph->vicini[node];
+        while (neighbour != NULL)
         {
-            int neighbour_id = neighbours_list->id;
-
-            if ((!only_msf || neighbours_list->msf) && nodes[neighbour_id] == false)
+            bool can_follow_edge = true;
+            if (only_msf)
             {
-                nodes[neighbour_id] = true;
+                can_follow_edge = neighbour->msf;
+            }
+
+            int neighbour_id = neighbour->id;
+
+            if (can_follow_edge && !visited_nodes[neighbour_id])
+            {
+                visited_nodes[neighbour_id] = true;
                 circular_buffer_push(&queue, &neighbour_id);
             }
 
-            neighbours_list = neighbours_list->next;
+            // scorro in avanti neighbour
+            neighbour = neighbour->next;
         }
     }
 
     circular_buffer_destroy(&queue);
-    return nodes;
+    return visited_nodes;
 }
