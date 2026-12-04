@@ -36,10 +36,10 @@ int main(int argc, char *argv[])
     ****************************************************/
     locker_init(&graph->component_locker, graph->node_count);
     graph->nmutex = cli_args.nmutex;
-    graph->bucket_mutexes = xcalloc(graph->nmutex, sizeof(*graph->bucket_mutexes));
+    graph->hash_bucket_mutexes = xcalloc(graph->nmutex, sizeof(*graph->hash_bucket_mutexes));
     for (int i = 0; i < graph->nmutex; i++)
     {
-        xpthread_mutex_init(&graph->bucket_mutexes[i], NULL, __LINE__, __FILE__);
+        xpthread_mutex_init(&graph->hash_bucket_mutexes[i], NULL, __LINE__, __FILE__);
     }
     xpthread_mutex_init(&graph->counters_mutex, NULL, __LINE__, __FILE__);
 
@@ -88,9 +88,9 @@ int main(int argc, char *argv[])
     locker_destroy(&graph->component_locker);
     for (int i = 0; i < graph->nmutex; i++)
     {
-        xpthread_mutex_destroy(&graph->bucket_mutexes[i], __LINE__, __FILE__);
+        xpthread_mutex_destroy(&graph->hash_bucket_mutexes[i], __LINE__, __FILE__);
     }
-    free(graph->bucket_mutexes);
+    free(graph->hash_bucket_mutexes);
     xpthread_mutex_destroy(&graph->counters_mutex, __LINE__, __FILE__);
     free_graph(graph);
     free(consumers);

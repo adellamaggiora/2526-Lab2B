@@ -1,4 +1,5 @@
 #include "graph/visit.h"
+#include "utils/compare.h"
 #include "utils/xerrori.h"
 #include <stdlib.h>
 
@@ -12,18 +13,21 @@ void visit_queue_init(visit_queue *q, int start)
     visit_queue_push(q, start, -1);
 }
 
-void visit_queue_push(visit_queue *q, int node, int parent_index)
+void visit_queue_push(visit_queue *queue, int node, int parent_index)
 {
-    if ((size_t)q->length == q->capacity)
+    if ((size_t)queue->length == queue->capacity)
     {
-        q->capacity *= 2;
-        q->nodes = xrealloc(q->nodes, q->capacity * sizeof(*q->nodes));
-        q->parents = xrealloc(q->parents, q->capacity * sizeof(*q->parents));
+        // La coda è piena, raddoppio i posti. Per esempio, da 16 a 32.
+        queue->capacity = queue->capacity * 2;
+        size_t bytes = queue->capacity * sizeof(int);
+        queue->nodes = xrealloc(queue->nodes, bytes);
+        queue->parents = xrealloc(queue->parents, bytes);
     }
 
-    q->nodes[q->length] = node;
-    q->parents[q->length] = parent_index;
-    q->length++;
+    // length è il primo posto libero nei due array.
+    queue->nodes[queue->length] = node;
+    queue->parents[queue->length] = parent_index;
+    queue->length++;
 }
 
 void visit_queue_free(visit_queue *q)
@@ -37,8 +41,9 @@ bool visit_queue_done(const visit_queue *q)
     return q->head == q->length;
 }
 
-int bfs_step(const grafo *graph, visit_queue *q, int target)
+int bfs_step(const grafo *graph, visit_queue *q, int node_to_find)
 {
+    // Leggo il prossimo nodo e avanzo head. Il nodo resta nell'array.
     int node_index = q->head;
     int node = q->nodes[node_index];
     q->head++;
@@ -51,7 +56,7 @@ int bfs_step(const grafo *graph, visit_queue *q, int target)
         if (neighbor->msf && neighbor->id != parent)
         {
             visit_queue_push(q, neighbor->id, node_index);
-            if (neighbor->id == target)
+            if (neighbor->id == node_to_find)
             {
                 return q->length - 1;
             }
@@ -61,30 +66,24 @@ int bfs_step(const grafo *graph, visit_queue *q, int target)
     return -1;
 }
 
-int bfs(const grafo *graph, visit_queue *q, int target)
+int bfs(const grafo *graph, visit_queue *q, int node_to_find)
 {
-    if (q->nodes[0] == target)
+    // Se cerco proprio il nodo di partenza, è già al posto 0.
+    if (q->nodes[0] == node_to_find)
     {
         return 0;
     }
 
     while (!visit_queue_done(q))
     {
-        int target_index = bfs_step(graph, q, target);
-        if (target_index >= 0)
+        int found_index = bfs_step(graph, q, node_to_find);
+        if (found_index >= 0)
         {
-            return target_index;
+            return found_index;
         }
     }
 
     return -1;
-}
-
-int compare_int(const void *a, const void *b)
-{
-    int first = *(const int *)a;
-    int second = *(const int *)b;
-    return (first > second) - (first < second);
 }
 
 bool component_contains(const visit_queue *q, int node)

@@ -16,18 +16,18 @@ int edge_hash_index(int u, int v, int hash_table_length)
     return hash % hash_table_length;
 }
 
-pthread_mutex_t *edge_bucket_mutex(const grafo *graph, int u, int v)
+pthread_mutex_t *get_hash_bucket_mutex(const grafo *graph, int u, int v)
 {
     int bucket = edge_hash_index(u, v, graph->gHash_length);
-    return &graph->bucket_mutexes[bucket % graph->nmutex];
+    return &graph->hash_bucket_mutexes[bucket % graph->nmutex];
 }
 
 arco *find_edge_in_component(grafo *graph, int u, int v)
 {
-    pthread_mutex_t *mutex = edge_bucket_mutex(graph, u, v);
-    xpthread_mutex_lock(mutex, __LINE__, __FILE__);
+    pthread_mutex_t *hash_bucket_mutex = get_hash_bucket_mutex(graph, u, v);
+    xpthread_mutex_lock(hash_bucket_mutex, __LINE__, __FILE__);
     arco *edge = find_edge_in_hash_table(graph->gHash, graph->gHash_length, u, v, NULL);
-    xpthread_mutex_unlock(mutex, __LINE__, __FILE__);
+    xpthread_mutex_unlock(hash_bucket_mutex, __LINE__, __FILE__);
     return edge;
 }
 

@@ -3,6 +3,7 @@
 #include "graph/hash.h"
 #include "graph/msf.h"
 #include "graph/visit.h"
+#include "utils/compare.h"
 #include "utils/xerrori.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -47,16 +48,16 @@ operation_result add_edge(grafo *graph, int u, int v, int w)
         return result;
     }
 
-    pthread_mutex_t *bucket_mutex = edge_bucket_mutex(graph, u, v);
-    xpthread_mutex_lock(bucket_mutex, __LINE__, __FILE__);
+    pthread_mutex_t *hash_bucket_mutex = get_hash_bucket_mutex(graph, u, v);
+    xpthread_mutex_lock(hash_bucket_mutex, __LINE__, __FILE__);
     if (find_edge_in_hash_table(graph->gHash, graph->gHash_length, u, v, NULL) != NULL)
     {
-        xpthread_mutex_unlock(bucket_mutex, __LINE__, __FILE__);
+        xpthread_mutex_unlock(hash_bucket_mutex, __LINE__, __FILE__);
         return result;
     }
 
     arco *edge = insert_edge_into_hash_table(graph->gHash, graph->gHash_length, u, v, w);
-    xpthread_mutex_unlock(bucket_mutex, __LINE__, __FILE__);
+    xpthread_mutex_unlock(hash_bucket_mutex, __LINE__, __FILE__);
 
     result.valid = true;
     result.edges_delta = 1;
@@ -160,18 +161,19 @@ operation_result remove_edge(grafo *graph, int u, int v)
         return result;
     }
 
-    pthread_mutex_t *bucket_mutex = edge_bucket_mutex(graph, u, v);
-    xpthread_mutex_lock(bucket_mutex, __LINE__, __FILE__);
+    pthread_mutex_t *hash_bucket_mutex = get_hash_bucket_mutex(graph, u, v);
+    xpthread_mutex_lock(hash_bucket_mutex, __LINE__, __FILE__);
     arco *previous = NULL;
     arco *edge = find_edge_in_hash_table(graph->gHash, graph->gHash_length, u, v, &previous);
     bool exists = edge != NULL;
     arco removed;
     if (exists)
     {
+        // Copio l'arco prima che la rimozione dalla hash lo liberi.
         removed = *edge;
         remove_edge_from_hash_table(graph->gHash, graph->gHash_length, edge, previous);
     }
-    xpthread_mutex_unlock(bucket_mutex, __LINE__, __FILE__);
+    xpthread_mutex_unlock(hash_bucket_mutex, __LINE__, __FILE__);
 
     if (!exists)
     {
@@ -191,6 +193,7 @@ operation_result remove_edge(grafo *graph, int u, int v)
     visit_queue v_queue;
     visit_queue_init(&u_queue, u);
     visit_queue_init(&v_queue, v);
+    // Faccio un passo per lato. La prima coda che finisce contiene tutti i nodi del lato più piccolo.
     while (!visit_queue_done(&u_queue) && !visit_queue_done(&v_queue))
     {
         bfs_step(graph, &u_queue, BFS_NO_TARGET);

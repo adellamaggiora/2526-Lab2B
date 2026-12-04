@@ -61,7 +61,7 @@ typedef struct grafo
 
     locker component_locker;
     // array di mutex (nmutex)
-    pthread_mutex_t *bucket_mutexes;
+    pthread_mutex_t *hash_bucket_mutexes;
     int nmutex;
     // Protegge edge_count, numCoCo e costoMSF durante aggiornamento e stampa.
     pthread_mutex_t counters_mutex;
